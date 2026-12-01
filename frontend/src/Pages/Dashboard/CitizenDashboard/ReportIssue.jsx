@@ -1,16 +1,21 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import Swal from "sweetalert2";
 import useAxiosSecure from "../../../Hooks/useAxiosSecure";
 import { FaUpload } from "react-icons/fa";
+import { DHAKA_LOCATIONS } from "../../../data/dhakaLocations";
 
 const ReportIssue = () => {
-  const { register, handleSubmit, reset } = useForm();
+  const { register, handleSubmit, reset, setValue, watch } = useForm();
   const [loading, setLoading] = useState(false);
   const axiosSecure = useAxiosSecure();
   const navigate = useNavigate();
+
+  const selectedCityCorporation = watch("city_corporation");
+  const selectedThana = watch("thana");
+  const selectedWard = watch("ward");
 
   // Fetch categories for the dropdown
   const { data: categoriesData } = useQuery({
@@ -30,18 +35,35 @@ const ReportIssue = () => {
   });
 
   const categories = categoriesData?.categories || [];
-  const areas = areasData?.areas || [];
+
+  const selectedCorp = useMemo(
+    () => DHAKA_LOCATIONS.find((c) => c.id === selectedCityCorporation),
+    [selectedCityCorporation]
+  );
+  const thanas = selectedCorp?.thanas || [];
+  const selectedThanaObj = useMemo(
+    () => thanas.find((t) => t.name === selectedThana),
+    [thanas, selectedThana]
+  );
+  const wards = selectedThanaObj?.wards || [];
 
   const onSubmit = async (data) => {
     setLoading(true);
 
     try {
+      const corp = DHAKA_LOCATIONS.find((c) => c.id === data.city_corporation);
+      const locationStr = [corp?.name, data.thana, data.ward ? `Ward ${data.ward}` : null, data.address]
+        .filter(Boolean)
+        .join(", ");
+
       const formData = new FormData();
       formData.append("category_id", data.category_id);
-      formData.append("area_id", data.area_id);
+      formData.append("city_corporation", corp?.name || data.city_corporation);
+      formData.append("thana", data.thana);
+      formData.append("ward", data.ward);
       formData.append("title", data.title);
       formData.append("description", data.description);
-      formData.append("location", data.location);
+      formData.append("location", locationStr);
       formData.append("priority", data.priority);
 
       if (data.image?.[0]) {
@@ -102,7 +124,7 @@ const ReportIssue = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {/* Category */}
             <div>
               <label className="block text-sm font-medium text-base-content/70 mb-1">
@@ -119,27 +141,6 @@ const ReportIssue = () => {
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Area */}
-            <div>
-              <label className="block text-sm font-medium text-base-content/70 mb-1">
-                Area
-              </label>
-              <select
-                {...register("area_id", { required: true })}
-                className="select select-bordered w-full"
-                defaultValue=""
-              >
-                <option value="" disabled>
-                  Select an area
-                </option>
-                {areas.map((area) => (
-                  <option key={area.id} value={area.id}>
-                    {area.name}
                   </option>
                 ))}
               </select>
@@ -164,16 +165,81 @@ const ReportIssue = () => {
             </div>
           </div>
 
-          {/* Location */}
-          <div>
-            <label className="block text-sm font-medium text-base-content/70 mb-1">
-              Location
-            </label>
-            <input
-              {...register("location", { required: true })}
-              placeholder="e.g. Near Gulistan Circle, Dhaka"
-              className="input input-bordered w-full"
-            />
+          {/* Location - 3 level hierarchy */}
+          <div className="border border-base-200 rounded-xl p-4 space-y-4">
+            <h3 className="text-sm font-semibold text-base-content/80">Location</h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-base-content/60 mb-1">
+                  1. City Corporation
+                </label>
+                <select
+                  {...register("city_corporation", { required: true })}
+                  className="select select-bordered w-full select-sm"
+                  defaultValue=""
+                  onChange={(e) => {
+                    setValue("city_corporation", e.target.value, { shouldValidate: true });
+                    setValue("thana", "");
+                    setValue("ward", "");
+                  }}
+                >
+                  <option value="" disabled>Select city corporation</option>
+                  {DHAKA_LOCATIONS.map((corp) => (
+                    <option key={corp.id} value={corp.id}>{corp.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-base-content/60 mb-1">
+                  2. Thana / Area
+                </label>
+                <select
+                  {...register("thana", { required: true })}
+                  className="select select-bordered w-full select-sm"
+                  defaultValue=""
+                  disabled={!selectedCityCorporation}
+                  onChange={(e) => {
+                    setValue("thana", e.target.value, { shouldValidate: true });
+                    setValue("ward", "");
+                  }}
+                >
+                  <option value="" disabled>Select thana / area</option>
+                  {thanas.map((t) => (
+                    <option key={t.name} value={t.name}>{t.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-base-content/60 mb-1">
+                  3. Ward Number
+                </label>
+                <select
+                  {...register("ward", { required: true })}
+                  className="select select-bordered w-full select-sm"
+                  defaultValue=""
+                  disabled={!selectedThana}
+                >
+                  <option value="" disabled>Select ward</option>
+                  {wards.map((w) => (
+                    <option key={w} value={w}>Ward {w}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-base-content/60 mb-1">
+                Address / Landmark (optional detail)
+              </label>
+              <input
+                {...register("address")}
+                placeholder="e.g. House 12, Road 5, near market"
+                className="input input-bordered w-full input-sm"
+              />
+            </div>
           </div>
 
           {/* Description */}

@@ -102,27 +102,27 @@ export async function store(req, res) {
     const errors = [];
     const body = req.body ?? {};
     const categoryId = Number(body.category_id);
-    const areaId = Number(body.area_id);
+    const areaId = body.area_id ? Number(body.area_id) : null;
 
     if (!body.category_id || Number.isNaN(categoryId)) {
         errors.push("The category field is required.");
     } else {
         const exists = await sql`SELECT id FROM categories WHERE id = ${categoryId} LIMIT 1`;
-
-        if (exists.length === 0) {
-            errors.push("The selected category is invalid.");
-        }
+        if (exists.length === 0) errors.push("The selected category is invalid.");
     }
 
-    if (!body.area_id || Number.isNaN(areaId)) {
-        errors.push("The area field is required.");
-    } else {
+    if (areaId && !Number.isNaN(areaId)) {
         const exists = await sql`SELECT id FROM areas WHERE id = ${areaId} AND is_active = true LIMIT 1`;
-
-        if (exists.length === 0) {
-            errors.push("The selected area is invalid.");
-        }
+        if (exists.length === 0) errors.push("The selected area is invalid.");
     }
+
+    const cityCorporation = typeof body.city_corporation === "string" ? body.city_corporation.trim() : "";
+    const thana = typeof body.thana === "string" ? body.thana.trim() : "";
+    const ward = typeof body.ward === "string" ? body.ward.trim() : "";
+
+    if (!cityCorporation) errors.push("The city corporation field is required.");
+    if (!thana) errors.push("The thana/area field is required.");
+    if (!ward) errors.push("The ward number field is required.");
 
     if (!body.title || typeof body.title !== "string" || !body.title.trim() || body.title.trim().length > 255) {
         errors.push("The title field is required and must not exceed 255 characters.");
@@ -141,7 +141,6 @@ export async function store(req, res) {
     }
 
     let imagePath = null;
-
     if (req.file) {
         imagePath = `/uploads/reports/${req.file.filename}`;
     }
@@ -155,11 +154,14 @@ export async function store(req, res) {
     }
 
     const rows = await sql`
-        INSERT INTO reports (user_id, category_id, area_id, title, description, location, image, status, priority)
+        INSERT INTO reports (user_id, category_id, area_id, city_corporation, thana, ward, title, description, location, image, status, priority)
         VALUES (
             ${req.user.id},
             ${categoryId},
-            ${areaId},
+            ${areaId && !Number.isNaN(areaId) ? areaId : null},
+            ${cityCorporation},
+            ${thana},
+            ${ward},
             ${body.title.trim()},
             ${body.description.trim()},
             ${body.location.trim()},
@@ -179,12 +181,14 @@ export async function store(req, res) {
         citizenUserId: req.user.id,
     });
 
-    await notifyAreaWorkers(sql, {
-        reportId: report.id,
-        areaId: areaId,
-        categoryId: categoryId,
-        title: report.title,
-    });
+    if (areaId && !Number.isNaN(areaId)) {
+        await notifyAreaWorkers(sql, {
+            reportId: report.id,
+            areaId: areaId,
+            categoryId: categoryId,
+            title: report.title,
+        });
+    }
 
     return res.status(201).json({
         success: true,

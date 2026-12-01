@@ -127,7 +127,7 @@ Each category also has a dedicated demo worker (all use password `worker123`):
 
 ### Areas and notifications
 
-Seeded areas are `Ward 1` through `Ward 8`. Each report is submitted with an area.
+Seeded areas for Dhaka are `Dhaka North City Corporation` (DNCC) and `Dhaka South City Corporation` (DSCC). Each report is submitted with a city corporation area.
 When a report is created, workers covering both its area and category are notified first.
 If none match, notifications fall back to category workers, then area workers, then all workers.
 The assigned worker also receives a separate assignment notification and an area alert if they cover that area/category.

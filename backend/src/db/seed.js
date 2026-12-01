@@ -3,14 +3,8 @@ import bcrypt from "bcryptjs";
 import { sql } from "../config/db.js";
 
 const areas = [
-    { name: "Ward 1", slug: "ward-1" },
-    { name: "Ward 2", slug: "ward-2" },
-    { name: "Ward 3", slug: "ward-3" },
-    { name: "Ward 4", slug: "ward-4" },
-    { name: "Ward 5", slug: "ward-5" },
-    { name: "Ward 6", slug: "ward-6" },
-    { name: "Ward 7", slug: "ward-7" },
-    { name: "Ward 8", slug: "ward-8" },
+    { name: "Dhaka North City Corporation", slug: "dhaka-north-city-corporation" },
+    { name: "Dhaka South City Corporation", slug: "dhaka-south-city-corporation" },
 ];
 
 const categoryWorkers = [
@@ -19,56 +13,56 @@ const categoryWorkers = [
         email: "road.worker@cityfix.test",
         phone: null,
         slug: "road-potholes",
-        areas: ["ward-1", "ward-2"],
+        areas: ["dhaka-north-city-corporation", "dhaka-south-city-corporation"],
     },
     {
         name: "Garbage Worker",
         email: "garbage.worker@cityfix.test",
         phone: null,
         slug: "garbage-waste",
-        areas: ["ward-2", "ward-3"],
+        areas: ["dhaka-north-city-corporation"],
     },
     {
         name: "Water Supply Worker",
         email: "water.worker@cityfix.test",
         phone: null,
         slug: "water-supply",
-        areas: ["ward-3", "ward-4"],
+        areas: ["dhaka-south-city-corporation"],
     },
     {
         name: "Electricity Worker",
         email: "electricity.worker@cityfix.test",
         phone: null,
         slug: "electricity",
-        areas: ["ward-4", "ward-5"],
+        areas: ["dhaka-north-city-corporation"],
     },
     {
         name: "Drainage Worker",
         email: "drainage.worker@cityfix.test",
         phone: null,
         slug: "drainage",
-        areas: ["ward-5", "ward-6"],
+        areas: ["dhaka-south-city-corporation"],
     },
     {
         name: "Street Light Worker",
         email: "streetlights.worker@cityfix.test",
         phone: null,
         slug: "street-lights",
-        areas: ["ward-6", "ward-7"],
+        areas: ["dhaka-north-city-corporation"],
     },
     {
         name: "Public Safety Worker",
         email: "safety.worker@cityfix.test",
         phone: null,
         slug: "public-safety",
-        areas: ["ward-7", "ward-8"],
+        areas: ["dhaka-south-city-corporation"],
     },
     {
         name: "General Issues Worker",
         email: "other.worker@cityfix.test",
         phone: null,
         slug: "other-issues",
-        areas: ["ward-8", "ward-1"],
+        areas: ["dhaka-north-city-corporation", "dhaka-south-city-corporation"],
     },
 ];
 
@@ -182,7 +176,12 @@ for (const area of areas) {
                 updated_at = NOW()
     `;
 }
-console.log(`  -> ${areas.length} areas ready.`);
+await sql`
+    UPDATE areas
+    SET is_active = false, updated_at = NOW()
+    WHERE slug NOT IN ('dhaka-north-city-corporation', 'dhaka-south-city-corporation')
+`;
+console.log(`  -> ${areas.length} Dhaka city corporation areas ready.`);
 
 console.log("Seeding categories...");
 for (const category of categories) {

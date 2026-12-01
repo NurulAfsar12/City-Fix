@@ -37,6 +37,9 @@ CREATE TABLE IF NOT EXISTS reports (
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     category_id INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
     area_id INTEGER REFERENCES areas (id) ON DELETE SET NULL,
+    city_corporation VARCHAR(120),
+    thana VARCHAR(120),
+    ward VARCHAR(20),
     title VARCHAR(255) NOT NULL,
     description TEXT NOT NULL,
     location VARCHAR(500) NOT NULL,
@@ -105,8 +108,11 @@ CREATE TABLE IF NOT EXISTS notifications (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Safe upgrade for databases created before the area feature.
+-- Safe upgrade for databases created before the area/location hierarchy feature.
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS area_id INTEGER REFERENCES areas (id) ON DELETE SET NULL;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS city_corporation VARCHAR(120);
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS thana VARCHAR(120);
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS ward VARCHAR(20);
 
 CREATE INDEX IF NOT EXISTS idx_reports_user_id ON reports (user_id);
 CREATE INDEX IF NOT EXISTS idx_reports_category_id ON reports (category_id);
