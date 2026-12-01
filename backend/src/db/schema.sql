@@ -23,10 +23,20 @@ CREATE TABLE IF NOT EXISTS categories (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS areas (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    slug VARCHAR(120) NOT NULL UNIQUE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS reports (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     category_id INTEGER NOT NULL REFERENCES categories (id) ON DELETE RESTRICT,
+    area_id INTEGER REFERENCES areas (id) ON DELETE SET NULL,
     title VARCHAR(255) NOT NULL,
     description TEXT NOT NULL,
     location VARCHAR(500) NOT NULL,
@@ -54,6 +64,24 @@ CREATE TABLE IF NOT EXISTS assignments (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS worker_categories (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    worker_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    category_id INTEGER NOT NULL REFERENCES categories (id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (worker_id, category_id)
+);
+
+CREATE TABLE IF NOT EXISTS worker_areas (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    worker_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    area_id INTEGER NOT NULL REFERENCES areas (id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (worker_id, area_id)
+);
+
 CREATE TABLE IF NOT EXISTS report_updates (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     report_id INTEGER NOT NULL REFERENCES reports (id) ON DELETE CASCADE,
@@ -77,11 +105,19 @@ CREATE TABLE IF NOT EXISTS notifications (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Safe upgrade for databases created before the area feature.
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS area_id INTEGER REFERENCES areas (id) ON DELETE SET NULL;
+
 CREATE INDEX IF NOT EXISTS idx_reports_user_id ON reports (user_id);
 CREATE INDEX IF NOT EXISTS idx_reports_category_id ON reports (category_id);
+CREATE INDEX IF NOT EXISTS idx_reports_area_id ON reports (area_id);
 CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status);
 CREATE INDEX IF NOT EXISTS idx_assignments_worker_id ON assignments (worker_id);
 CREATE INDEX IF NOT EXISTS idx_assignments_report_id ON assignments (report_id);
+CREATE INDEX IF NOT EXISTS idx_worker_categories_worker_id ON worker_categories (worker_id);
+CREATE INDEX IF NOT EXISTS idx_worker_categories_category_id ON worker_categories (category_id);
+CREATE INDEX IF NOT EXISTS idx_worker_areas_worker_id ON worker_areas (worker_id);
+CREATE INDEX IF NOT EXISTS idx_worker_areas_area_id ON worker_areas (area_id);
 CREATE INDEX IF NOT EXISTS idx_report_updates_report_id ON report_updates (report_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_user_id ON notifications (user_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications (user_id, is_read);

@@ -45,6 +45,7 @@ const AuthProvider = ({ children }) => {
   // Observer to restore auth state on page refresh
   useEffect(() => {
     const token = localStorage.getItem("access-token");
+    let cancelled = false;
 
     if (!token) {
       setUser(null);
@@ -54,14 +55,24 @@ const AuthProvider = ({ children }) => {
 
     authGetUser()
       .then((res) => {
+        if (cancelled || localStorage.getItem("access-token") !== token) {
+          return;
+        }
         setUser(res.data.user);
         setLoading(false);
       })
       .catch(() => {
+        if (cancelled || localStorage.getItem("access-token") !== token) {
+          return;
+        }
         localStorage.removeItem("access-token");
         setUser(null);
         setLoading(false);
       });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const logOut = () => {

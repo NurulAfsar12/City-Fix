@@ -55,7 +55,7 @@ const router = createBrowserRouter([
       {
         path: "dashboard/citizen",
         element: (
-          <PrivateRoute>
+          <PrivateRoute allowedRoles={["citizen"]}>
             <CitizenDashboard />
           </PrivateRoute>
         ),
@@ -81,7 +81,7 @@ const router = createBrowserRouter([
       {
         path: "dashboard/admin",
         element: (
-          <PrivateRoute>
+          <PrivateRoute allowedRoles={["admin"]}>
             <AdminDashboard />
           </PrivateRoute>
         ),
@@ -107,7 +107,7 @@ const router = createBrowserRouter([
       {
         path: "dashboard/worker",
         element: (
-          <PrivateRoute>
+          <PrivateRoute allowedRoles={["worker"]}>
             <WorkerDashboard />
           </PrivateRoute>
         ),

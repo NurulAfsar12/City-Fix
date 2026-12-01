@@ -42,6 +42,9 @@ export async function getReportWithRelations(sql, reportId) {
             c.name AS category_name,
             c.slug AS category_slug,
             c.icon AS category_icon,
+            ar.id AS area_id_rel,
+            ar.name AS area_name,
+            ar.slug AS area_slug,
             u.id AS user_id_rel,
             u.name AS user_name,
             u.email AS user_email,
@@ -52,6 +55,7 @@ export async function getReportWithRelations(sql, reportId) {
             w.email AS worker_email
         FROM reports r
         LEFT JOIN categories c ON c.id = r.category_id
+        LEFT JOIN areas ar ON ar.id = r.area_id
         LEFT JOIN users u ON u.id = r.user_id
         LEFT JOIN assignments a ON a.report_id = r.id AND a.status IN ('assigned', 'in_progress')
         LEFT JOIN users w ON w.id = a.worker_id
@@ -72,6 +76,9 @@ export function attachReportRelations(row) {
         category_name,
         category_slug,
         category_icon,
+        area_id_rel,
+        area_name,
+        area_slug,
         user_id_rel,
         user_name,
         user_email,
@@ -89,6 +96,14 @@ export function attachReportRelations(row) {
               name: category_name,
               slug: category_slug,
               icon: category_icon,
+          }
+        : null;
+
+    report.area = area_id_rel
+        ? {
+              id: area_id_rel,
+              name: area_name,
+              slug: area_slug,
           }
         : null;
 
@@ -202,7 +217,7 @@ export function attachAssignmentRelations(row) {
 }
 
 const REPORT_STATUSES = ["pending", "in_review", "assigned", "in_progress", "resolved", "rejected"];
-const PRIORITIES = ["low", "medium", "high", "urgent"];
+const PRIORITIES = ["low", "normal", "medium", "high", "urgent"];
 
 export function isValidReportStatus(value) {
     return REPORT_STATUSES.includes(value);

@@ -13,18 +13,20 @@ The system allows users to submit complaints related to roads, electricity, wate
 - Persistent Login using Local Storage
 
 ### Citizen Features
-- Submit complaints
+- Submit complaints with category and area
 - View submitted complaints
 - Track complaint status
 
 ### Admin Features
 - View all complaints
 - Assign workers
+- Create worker accounts with category coverage
 - Update complaint status
 - Delete reports
 
 ### Worker Features
 - View assigned tasks
+- Get notified when a report is submitted in their area
 - Update work progress
 - Mark complaints as resolved
 
@@ -109,6 +111,29 @@ npm run dev      # API on http://localhost:5000
 | worker  | worker@cityfix.test  | worker123  |
 | citizen | citizen@cityfix.test | citizen123 |
 
+`worker@cityfix.test` is a general fallback worker with no assigned categories or areas.
+Each category also has a dedicated demo worker (all use password `worker123`):
+
+| Category            | Email                            |
+|---------------------|----------------------------------|
+| Road & Potholes     | road.worker@cityfix.test         |
+| Garbage & Waste     | garbage.worker@cityfix.test      |
+| Water Supply        | water.worker@cityfix.test        |
+| Electricity         | electricity.worker@cityfix.test  |
+| Drainage            | drainage.worker@cityfix.test     |
+| Street Lights       | streetlights.worker@cityfix.test |
+| Public Safety       | safety.worker@cityfix.test       |
+| Other Issues        | other.worker@cityfix.test        |
+
+### Areas and notifications
+
+Seeded areas are `Ward 1` through `Ward 8`. Each report is submitted with an area.
+When a report is created, workers covering both its area and category are notified first.
+If none match, notifications fall back to category workers, then area workers, then all workers.
+The assigned worker also receives a separate assignment notification and an area alert if they cover that area/category.
+
+Admins can create workers and assign their categories/areas from **Manage Staff**.
+
 ### Frontend
 
 ```bash
@@ -129,7 +154,9 @@ Base URL: `/api` — all protected routes require `Authorization: Bearer <token>
 | GET    | /user                             | Current user                         |
 | POST   | /logout                           | Logout                               |
 | GET    | /categories                       | Active categories                    |
+| GET    | /areas                            | Active areas/wards                   |
 | GET    | /workers                          | All workers                          |
+| POST   | /workers                          | Admin: create worker + categories    |
 | GET    | /dashboard                        | Role-based dashboard statistics      |
 | GET    | /reports                          | List reports (scoped by role)        |
 | POST   | /reports                          | Create report (multipart, optional image) |

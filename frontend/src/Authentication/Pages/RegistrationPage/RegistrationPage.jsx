@@ -52,7 +52,7 @@ export default function RegistrationForm() {
         showConfirmButton: false,
         timer: 1500,
       });
-      navigate("/");
+      navigate("/dashboard/citizen");
     } catch (error) {
       console.error("Registration Error:", error);
       Swal.fire({

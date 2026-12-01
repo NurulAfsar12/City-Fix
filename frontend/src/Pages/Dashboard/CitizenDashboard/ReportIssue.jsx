@@ -21,7 +21,16 @@ const ReportIssue = () => {
     },
   });
 
+  const { data: areasData } = useQuery({
+    queryKey: ["areas"],
+    queryFn: async () => {
+      const res = await axiosSecure.get("/areas");
+      return res.data;
+    },
+  });
+
   const categories = categoriesData?.categories || [];
+  const areas = areasData?.areas || [];
 
   const onSubmit = async (data) => {
     setLoading(true);
@@ -29,6 +38,7 @@ const ReportIssue = () => {
     try {
       const formData = new FormData();
       formData.append("category_id", data.category_id);
+      formData.append("area_id", data.area_id);
       formData.append("title", data.title);
       formData.append("description", data.description);
       formData.append("location", data.location);
@@ -43,11 +53,14 @@ const ReportIssue = () => {
       });
 
       if (res.data.success) {
+        const assigned = res.data.report?.assignment?.worker;
         Swal.fire({
           position: "top-end",
           icon: "success",
           title: "Issue Reported Successfully!",
-          text: "Your issue has been submitted and is pending review.",
+          text: assigned
+            ? `Your issue has been assigned to ${assigned.name}.`
+            : "Your issue has been submitted and is pending review.",
           showConfirmButton: false,
           timer: 2000,
         });
@@ -89,7 +102,7 @@ const ReportIssue = () => {
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {/* Category */}
             <div>
               <label className="block text-sm font-medium text-base-content/70 mb-1">
@@ -106,6 +119,27 @@ const ReportIssue = () => {
                 {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Area */}
+            <div>
+              <label className="block text-sm font-medium text-base-content/70 mb-1">
+                Area
+              </label>
+              <select
+                {...register("area_id", { required: true })}
+                className="select select-bordered w-full"
+                defaultValue=""
+              >
+                <option value="" disabled>
+                  Select an area
+                </option>
+                {areas.map((area) => (
+                  <option key={area.id} value={area.id}>
+                    {area.name}
                   </option>
                 ))}
               </select>

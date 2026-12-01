@@ -2,6 +2,76 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { sql } from "../config/db.js";
 
+const areas = [
+    { name: "Ward 1", slug: "ward-1" },
+    { name: "Ward 2", slug: "ward-2" },
+    { name: "Ward 3", slug: "ward-3" },
+    { name: "Ward 4", slug: "ward-4" },
+    { name: "Ward 5", slug: "ward-5" },
+    { name: "Ward 6", slug: "ward-6" },
+    { name: "Ward 7", slug: "ward-7" },
+    { name: "Ward 8", slug: "ward-8" },
+];
+
+const categoryWorkers = [
+    {
+        name: "Road Worker",
+        email: "road.worker@cityfix.test",
+        phone: null,
+        slug: "road-potholes",
+        areas: ["ward-1", "ward-2"],
+    },
+    {
+        name: "Garbage Worker",
+        email: "garbage.worker@cityfix.test",
+        phone: null,
+        slug: "garbage-waste",
+        areas: ["ward-2", "ward-3"],
+    },
+    {
+        name: "Water Supply Worker",
+        email: "water.worker@cityfix.test",
+        phone: null,
+        slug: "water-supply",
+        areas: ["ward-3", "ward-4"],
+    },
+    {
+        name: "Electricity Worker",
+        email: "electricity.worker@cityfix.test",
+        phone: null,
+        slug: "electricity",
+        areas: ["ward-4", "ward-5"],
+    },
+    {
+        name: "Drainage Worker",
+        email: "drainage.worker@cityfix.test",
+        phone: null,
+        slug: "drainage",
+        areas: ["ward-5", "ward-6"],
+    },
+    {
+        name: "Street Light Worker",
+        email: "streetlights.worker@cityfix.test",
+        phone: null,
+        slug: "street-lights",
+        areas: ["ward-6", "ward-7"],
+    },
+    {
+        name: "Public Safety Worker",
+        email: "safety.worker@cityfix.test",
+        phone: null,
+        slug: "public-safety",
+        areas: ["ward-7", "ward-8"],
+    },
+    {
+        name: "General Issues Worker",
+        email: "other.worker@cityfix.test",
+        phone: null,
+        slug: "other-issues",
+        areas: ["ward-8", "ward-1"],
+    },
+];
+
 const categories = [
     {
         name: "Road & Potholes",
@@ -71,6 +141,49 @@ async function upsertUser(name, email, phone, password, role) {
     return rows[0];
 }
 
+async function linkWorkerCategory(workerId, slug) {
+    const categoryRows = await sql`SELECT id FROM categories WHERE slug = ${slug} LIMIT 1`;
+    const category = categoryRows[0];
+
+    if (!category) {
+        throw new Error(`Category with slug '${slug}' not found while linking worker.`);
+    }
+
+    await sql`
+        INSERT INTO worker_categories (worker_id, category_id)
+        VALUES (${workerId}, ${category.id})
+        ON CONFLICT (worker_id, category_id) DO NOTHING
+    `;
+}
+
+async function linkWorkerArea(workerId, slug) {
+    const areaRows = await sql`SELECT id FROM areas WHERE slug = ${slug} LIMIT 1`;
+    const area = areaRows[0];
+
+    if (!area) {
+        throw new Error(`Area with slug '${slug}' not found while linking worker.`);
+    }
+
+    await sql`
+        INSERT INTO worker_areas (worker_id, area_id)
+        VALUES (${workerId}, ${area.id})
+        ON CONFLICT (worker_id, area_id) DO NOTHING
+    `;
+}
+
+console.log("Seeding areas...");
+for (const area of areas) {
+    await sql`
+        INSERT INTO areas (name, slug, is_active)
+        VALUES (${area.name}, ${area.slug}, true)
+        ON CONFLICT (slug) DO UPDATE
+            SET name = EXCLUDED.name,
+                is_active = true,
+                updated_at = NOW()
+    `;
+}
+console.log(`  -> ${areas.length} areas ready.`);
+
 console.log("Seeding categories...");
 for (const category of categories) {
     await sql`
@@ -88,11 +201,28 @@ console.log(`  -> ${categories.length} categories ready.`);
 
 console.log("Seeding demo users...");
 await upsertUser("CityFix Admin", "admin@cityfix.test", null, "admin123", "admin");
-await upsertUser("Demo Worker", "worker@cityfix.test", null, "worker123", "worker");
+const demoWorker = await upsertUser("Demo Worker", "worker@cityfix.test", null, "worker123", "worker");
 await upsertUser("Demo Citizen", "citizen@cityfix.test", null, "citizen123", "citizen");
 console.log("  -> admin@cityfix.test / admin123 (admin)");
 console.log("  -> worker@cityfix.test / worker123 (worker)");
 console.log("  -> citizen@cityfix.test / citizen123 (citizen)");
+
+console.log("Seeding one worker per category...");
+
+for (const worker of categoryWorkers) {
+    const inserted = await upsertUser(worker.name, worker.email, worker.phone, "worker123", "worker");
+    await linkWorkerCategory(inserted.id, worker.slug);
+
+    for (const areaSlug of worker.areas) {
+        await linkWorkerArea(inserted.id, areaSlug);
+    }
+}
+
+// Keep the general Demo Worker as a fallback only, not a category/area specialist.
+await sql`DELETE FROM worker_categories WHERE worker_id = ${demoWorker.id}`;
+await sql`DELETE FROM worker_areas WHERE worker_id = ${demoWorker.id}`;
+console.log(`  -> ${categoryWorkers.length} category workers ready.`);
+console.log("  -> Demo Worker kept as a general fallback (no categories or areas).");
 
 console.log("Seed complete.");
 process.exit(0);

@@ -10,6 +10,7 @@ import {
     notFound,
     validationError,
 } from "../utils/helpers.js";
+import { autoAssignReport, notifyAreaWorkers } from "../utils/autoAssign.js";
 
 const storage = multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, path.join(process.cwd(), "uploads", "reports")),
@@ -101,6 +102,7 @@ export async function store(req, res) {
     const errors = [];
     const body = req.body ?? {};
     const categoryId = Number(body.category_id);
+    const areaId = Number(body.area_id);
 
     if (!body.category_id || Number.isNaN(categoryId)) {
         errors.push("The category field is required.");
@@ -109,6 +111,16 @@ export async function store(req, res) {
 
         if (exists.length === 0) {
             errors.push("The selected category is invalid.");
+        }
+    }
+
+    if (!body.area_id || Number.isNaN(areaId)) {
+        errors.push("The area field is required.");
+    } else {
+        const exists = await sql`SELECT id FROM areas WHERE id = ${areaId} AND is_active = true LIMIT 1`;
+
+        if (exists.length === 0) {
+            errors.push("The selected area is invalid.");
         }
     }
 
@@ -143,10 +155,11 @@ export async function store(req, res) {
     }
 
     const rows = await sql`
-        INSERT INTO reports (user_id, category_id, title, description, location, image, status, priority)
+        INSERT INTO reports (user_id, category_id, area_id, title, description, location, image, status, priority)
         VALUES (
             ${req.user.id},
             ${categoryId},
+            ${areaId},
             ${body.title.trim()},
             ${body.description.trim()},
             ${body.location.trim()},
@@ -159,10 +172,24 @@ export async function store(req, res) {
 
     const report = await getReportWithRelations(sql, rows[0].id);
 
+    await autoAssignReport(sql, {
+        reportId: report.id,
+        categoryId: categoryId,
+        title: report.title,
+        citizenUserId: req.user.id,
+    });
+
+    await notifyAreaWorkers(sql, {
+        reportId: report.id,
+        areaId: areaId,
+        categoryId: categoryId,
+        title: report.title,
+    });
+
     return res.status(201).json({
         success: true,
         message: "Report submitted successfully.",
-        report,
+        report: await getReportWithRelations(sql, rows[0].id),
     });
 }
 

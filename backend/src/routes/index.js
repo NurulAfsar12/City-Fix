@@ -2,7 +2,11 @@ import { Router } from "express";
 
 import { register, login, logout, user } from "../controllers/authController.js";
 import { index as categoriesIndex } from "../controllers/categoryController.js";
-import { index as workersIndex } from "../controllers/workerController.js";
+import { index as areasIndex } from "../controllers/areaController.js";
+import {
+    index as workersIndex,
+    store as workersStore,
+} from "../controllers/workerController.js";
 import { index as dashboardIndex } from "../controllers/dashboardController.js";
 import {
     index as reportsIndex,
@@ -48,8 +52,10 @@ router.get("/user", auth(user));
 router.post("/logout", auth(logout));
 
 router.get("/categories", auth(categoriesIndex));
+router.get("/areas", auth(areasIndex));
 
 router.get("/workers", auth(workersIndex));
+router.post("/workers", auth(workersStore));
 
 router.get("/dashboard", auth(dashboardIndex));
 

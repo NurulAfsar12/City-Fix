@@ -50,6 +50,19 @@ const AdminAllIssues = () => {
 
   const workers = workersData?.workers || [];
 
+  // Only show workers that cover the report's category (fall back to all workers)
+  const assignableWorkers = assignModal
+    ? workers.filter(
+        (worker) =>
+          !assignModal.category ||
+          (worker.categories || []).some(
+            (category) => category.id === assignModal.category.id
+          )
+      )
+    : workers;
+  const workerOptions =
+    assignableWorkers.length > 0 ? assignableWorkers : workers;
+
   // Assign a report to a worker
   const assignMutation = useMutation({
     mutationFn: async ({ reportId }) => {
@@ -303,12 +316,17 @@ const AdminAllIssues = () => {
                   <option value="" disabled>
                     Choose a worker
                   </option>
-                  {workers.map((worker) => (
+                  {workerOptions.map((worker) => (
                     <option key={worker.id} value={worker.id}>
                       {worker.name} ({worker.email})
                     </option>
                   ))}
                 </select>
+                <p className="text-xs text-base-content/50 mt-1">
+                  {assignableWorkers.length > 0
+                    ? "Showing workers for this issue's category."
+                    : "No category-matched workers; showing all workers."}
+                </p>
               </div>
 
               <div>

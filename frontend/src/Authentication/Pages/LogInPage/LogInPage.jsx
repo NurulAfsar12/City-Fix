@@ -4,15 +4,14 @@ import { motion } from "framer-motion";
 import { FaLock, FaUserAstronaut } from "react-icons/fa";
 import Swal from "sweetalert2";
 import { AuthContext } from "../../Context/AuthContext";
-import { useNavigate, useLocation } from "react-router";
+import { useNavigate } from "react-router";
+import { dashboardPath } from "../../../Utils/constants";
 
 export default function LogInPage() {
   const { register, handleSubmit } = useForm();
-  const { signInUser, user } = useContext(AuthContext);
+  const { signInUser } = useContext(AuthContext);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = location.state?.from?.pathname || "/";
 
   // Email/Password Login
   const onSubmit = async (data) => {
@@ -20,6 +19,8 @@ export default function LogInPage() {
 
     try {
       const result = await signInUser(data.email, data.password);
+      const redirectTo =
+        dashboardPath[result.user?.role] || "/dashboard/citizen";
 
       Swal.fire({
         icon: "success",
@@ -28,7 +29,7 @@ export default function LogInPage() {
         timer: 2000,
         showConfirmButton: false,
       }).then(() => {
-        navigate(from, { replace: true });
+        navigate(redirectTo, { replace: true });
       });
     } catch (error) {
       console.error("Login Error:", error);
@@ -44,10 +45,6 @@ export default function LogInPage() {
       setLoading(false);
     }
   };
-
-  if (user) {
-    navigate("/");
-  }
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-base-200 px-4">
