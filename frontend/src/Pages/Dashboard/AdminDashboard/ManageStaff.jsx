@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Swal from "sweetalert2";
 import useAxiosSecure from "../../../Hooks/useAxiosSecure";
+import { DHAKA_LOCATIONS } from "../../../data/dhakaLocations";
 
 const emptyForm = {
   name: "",
@@ -9,7 +10,7 @@ const emptyForm = {
   phone: "",
   password: "",
   categories: [],
-  areas: [],
+  thanas: [], // { city_corporation, thana }
 };
 
 const ManageStaff = () => {
@@ -33,13 +34,7 @@ const ManageStaff = () => {
     },
   });
 
-  const { data: areasData } = useQuery({
-    queryKey: ["areas"],
-    queryFn: async () => {
-      const res = await axiosSecure.get("/areas");
-      return res.data;
-    },
-  });
+  const [corpFilter, setCorpFilter] = useState("dncc");
 
   const createWorkerMutation = useMutation({
     mutationFn: async () => {
@@ -67,8 +62,11 @@ const ManageStaff = () => {
   });
 
   const categories = categoriesData?.categories || [];
-  const areas = areasData?.areas || [];
   const workers = data?.workers || [];
+  const corpThanas = useMemo(
+    () => DHAKA_LOCATIONS.find((c) => c.id === corpFilter)?.thanas || [],
+    [corpFilter]
+  );
 
   const toggleCategory = (id) => {
     setForm((current) => ({
@@ -79,13 +77,20 @@ const ManageStaff = () => {
     }));
   };
 
-  const toggleArea = (id) => {
-    setForm((current) => ({
-      ...current,
-      areas: current.areas.includes(id)
-        ? current.areas.filter((areaId) => areaId !== id)
-        : [...current.areas, id],
-    }));
+  const toggleThana = (cityCorporation, thana) => {
+    setForm((current) => {
+      const exists = current.thanas.some(
+        (t) => t.city_corporation === cityCorporation && t.thana === thana
+      );
+      return {
+        ...current,
+        thanas: exists
+          ? current.thanas.filter(
+              (t) => !(t.city_corporation === cityCorporation && t.thana === thana)
+            )
+          : [...current.thanas, { city_corporation: cityCorporation, thana }],
+      };
+    });
   };
 
   const handleSubmit = (event) => {
@@ -188,24 +193,41 @@ const ManageStaff = () => {
         </div>
 
         <div>
-          <span className="label-text mb-2 block">Areas</span>
-          <div className="flex flex-wrap gap-2">
-            {areas.map((area) => (
-              <label
-                key={area.id}
-                className="badge badge-outline gap-2 py-3 cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={form.areas.includes(area.id)}
-                  onChange={() => toggleArea(area.id)}
-                />
-                {area.name}
-              </label>
-            ))}
+          <div className="flex items-center justify-between mb-2">
+            <span className="label-text">Assigned Thanas / Areas</span>
+            <div className="flex gap-1">
+              {DHAKA_LOCATIONS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`btn btn-xs ${corpFilter === c.id ? "btn-primary text-white" : "btn-ghost"}`}
+                  onClick={() => setCorpFilter(c.id)}
+                >
+                  {c.id.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2 max-h-48 overflow-auto p-2 border border-base-200 rounded-lg">
+            {corpThanas.map((t) => {
+              const corpName = DHAKA_LOCATIONS.find((c) => c.id === corpFilter)?.name;
+              const checked = form.thanas.some(
+                (x) => x.city_corporation === corpName && x.thana === t.name
+              );
+              return (
+                <label key={t.name} className="badge badge-outline gap-2 py-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleThana(corpName, t.name)}
+                  />
+                  {t.name}
+                </label>
+              );
+            })}
           </div>
           <p className="text-xs text-base-content/50 mt-2">
-            Workers covering a report's area receive a notification when it is submitted.
+            Assign worker to thana(s). For each thana, assign at least one category so reports are routed to the right worker.
           </p>
         </div>
 
@@ -231,7 +253,7 @@ const ManageStaff = () => {
                 <th>Email</th>
                 <th>Phone</th>
                 <th>Categories</th>
-                <th>Areas</th>
+                <th>Thanas</th>
                 <th>Role</th>
               </tr>
             </thead>
@@ -271,19 +293,19 @@ const ManageStaff = () => {
                     )}
                   </td>
                   <td>
-                    {(worker.areas || []).length ? (
-                      <div className="flex flex-wrap gap-1">
-                        {worker.areas.map((area) => (
-                          <span
-                            key={area.id}
-                            className="badge badge-neutral badge-outline badge-sm"
-                          >
-                            {area.name}
+                    {(worker.thanas || []).length ? (
+                      <div className="flex flex-wrap gap-1 max-w-xs">
+                        {worker.thanas.slice(0, 4).map((t, i) => (
+                          <span key={i} className="badge badge-neutral badge-outline badge-sm">
+                            {t.thana}
                           </span>
                         ))}
+                        {worker.thanas.length > 4 && (
+                          <span className="badge badge-ghost badge-sm">+{worker.thanas.length - 4}</span>
+                        )}
                       </div>
                     ) : (
-                      <span className="badge badge-ghost badge-sm">No areas</span>
+                      <span className="badge badge-ghost badge-sm">No thanas</span>
                     )}
                   </td>
                   <td>

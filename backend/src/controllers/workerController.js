@@ -26,8 +26,15 @@ export async function index(req, res) {
         ORDER BY a.name ASC
     `;
 
+    const assignedThanas = await sql`
+        SELECT worker_id, city_corporation, thana
+        FROM worker_thanas
+        ORDER BY city_corporation ASC, thana ASC
+    `;
+
     const byWorker = new Map(workers.map((worker) => [worker.id, []]));
     const byWorkerAreas = new Map(workers.map((worker) => [worker.id, []]));
+    const byWorkerThanas = new Map(workers.map((worker) => [worker.id, []]));
 
     for (const row of assigned) {
         byWorker.get(row.worker_id)?.push({
@@ -46,10 +53,18 @@ export async function index(req, res) {
         });
     }
 
+    for (const row of assignedThanas) {
+        byWorkerThanas.get(row.worker_id)?.push({
+            city_corporation: row.city_corporation,
+            thana: row.thana,
+        });
+    }
+
     const payload = workers.map((worker) => ({
         ...worker,
         categories: byWorker.get(worker.id) ?? [],
         areas: byWorkerAreas.get(worker.id) ?? [],
+        thanas: byWorkerThanas.get(worker.id) ?? [],
     }));
 
     return res.json({
@@ -80,6 +95,13 @@ export async function store(req, res) {
     const areaIds = Array.isArray(body.areas)
         ? [...new Set(body.areas.map(Number))]
         : [];
+    const thanas = Array.isArray(body.thanas)
+        ? body.thanas
+            .filter((t) => t && typeof t.city_corporation === "string" && typeof t.thana === "string")
+            .map((t) => ({ city_corporation: t.city_corporation.trim(), thana: t.thana.trim() }))
+            .filter((t) => t.city_corporation && t.thana)
+        : [];
+    const uniqueThanas = [...new Map(thanas.map((t) => [`${t.city_corporation}|${t.thana}`, t])).values()];
 
     if (!name || name.length > 100) {
         errors.push("The name field is required and must not exceed 100 characters.");
@@ -171,6 +193,14 @@ export async function store(req, res) {
         `;
     }
 
+    for (const t of uniqueThanas) {
+        await sql`
+            INSERT INTO worker_thanas (worker_id, city_corporation, thana)
+            VALUES (${worker.id}, ${t.city_corporation}, ${t.thana})
+            ON CONFLICT (worker_id, city_corporation, thana) DO NOTHING
+        `;
+    }
+
     const categories = await sql`
         SELECT c.id, c.name, c.slug, c.icon
         FROM worker_categories wc
@@ -187,6 +217,13 @@ export async function store(req, res) {
         ORDER BY a.name ASC
     `;
 
+    const workerThanas = await sql`
+        SELECT city_corporation, thana
+        FROM worker_thanas
+        WHERE worker_id = ${worker.id}
+        ORDER BY city_corporation ASC, thana ASC
+    `;
+
     return res.status(201).json({
         success: true,
         message: "Worker created successfully.",
@@ -194,6 +231,7 @@ export async function store(req, res) {
             ...publicUser(worker),
             categories,
             areas,
+            thanas: workerThanas,
         },
     });
 }

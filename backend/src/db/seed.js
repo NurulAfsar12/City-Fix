@@ -153,15 +153,19 @@ async function linkWorkerCategory(workerId, slug) {
 async function linkWorkerArea(workerId, slug) {
     const areaRows = await sql`SELECT id FROM areas WHERE slug = ${slug} LIMIT 1`;
     const area = areaRows[0];
-
-    if (!area) {
-        throw new Error(`Area with slug '${slug}' not found while linking worker.`);
-    }
-
+    if (!area) throw new Error(`Area with slug '${slug}' not found while linking worker.`);
     await sql`
         INSERT INTO worker_areas (worker_id, area_id)
         VALUES (${workerId}, ${area.id})
         ON CONFLICT (worker_id, area_id) DO NOTHING
+    `;
+}
+
+async function linkWorkerThana(workerId, cityCorporation, thana) {
+    await sql`
+        INSERT INTO worker_thanas (worker_id, city_corporation, thana)
+        VALUES (${workerId}, ${cityCorporation}, ${thana})
+        ON CONFLICT (worker_id, city_corporation, thana) DO NOTHING
     `;
 }
 
@@ -214,6 +218,15 @@ for (const worker of categoryWorkers) {
 
     for (const areaSlug of worker.areas) {
         await linkWorkerArea(inserted.id, areaSlug);
+    }
+
+    // Assign a few thanas per worker as demo (city-corp based)
+    const dnccThanas = ["Mirpur", "Uttara West", "Gulshan"];
+    const dsccThanas = ["Dhanmondi", "Motijheel", "Jatrabari"];
+    for (const areaSlug of worker.areas) {
+        const corpName = areaSlug === "dhaka-north-city-corporation" ? "Dhaka North City Corporation" : "Dhaka South City Corporation";
+        const picks = corpName.includes("North") ? dnccThanas : dsccThanas;
+        for (const thana of picks) await linkWorkerThana(inserted.id, corpName, thana);
     }
 }
 

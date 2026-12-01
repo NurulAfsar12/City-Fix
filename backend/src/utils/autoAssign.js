@@ -5,30 +5,38 @@ async function createNotification(sql, userId, title, message, type, reportId = 
     `;
 }
 
-async function findWorkerForCategory(sql, categoryId) {
+async function findWorkerForCategory(sql, categoryId, cityCorporation = null, thana = null) {
+    // 1. Best match: category + thana
+    if (cityCorporation && thana) {
+        const rows = await sql`
+            SELECT
+                u.id, u.name, u.email,
+                (SELECT COUNT(*)::int FROM assignments a WHERE a.worker_id = u.id AND a.status IN ('assigned', 'in_progress')) AS active_count,
+                (SELECT COUNT(*)::int FROM worker_categories wc2 WHERE wc2.worker_id = u.id) AS category_count
+            FROM worker_categories wc
+            JOIN worker_thanas wt ON wt.worker_id = wc.worker_id
+            JOIN users u ON u.id = wc.worker_id AND u.role = 'worker'
+            WHERE wc.category_id = ${categoryId}
+              AND wt.city_corporation = ${cityCorporation}
+              AND wt.thana = ${thana}
+            ORDER BY active_count ASC, category_count ASC, u.id ASC
+            LIMIT 1
+        `;
+        if (rows[0]) return rows[0];
+    }
+
+    // 2. Category match only
     const rows = await sql`
         SELECT
-            u.id,
-            u.name,
-            u.email,
-            (
-                SELECT COUNT(*)::int
-                FROM assignments a
-                WHERE a.worker_id = u.id
-                  AND a.status IN ('assigned', 'in_progress')
-            ) AS active_count,
-            (
-                SELECT COUNT(*)::int
-                FROM worker_categories wc2
-                WHERE wc2.worker_id = u.id
-            ) AS category_count
+            u.id, u.name, u.email,
+            (SELECT COUNT(*)::int FROM assignments a WHERE a.worker_id = u.id AND a.status IN ('assigned', 'in_progress')) AS active_count,
+            (SELECT COUNT(*)::int FROM worker_categories wc2 WHERE wc2.worker_id = u.id) AS category_count
         FROM worker_categories wc
         JOIN users u ON u.id = wc.worker_id AND u.role = 'worker'
         WHERE wc.category_id = ${categoryId}
         ORDER BY active_count ASC, category_count ASC, u.id ASC
         LIMIT 1
     `;
-
     return rows[0] ?? null;
 }
 
@@ -53,8 +61,8 @@ async function findAnyWorker(sql) {
     return rows[0] ?? null;
 }
 
-export async function autoAssignReport(sql, { reportId, categoryId, title, citizenUserId }) {
-    const worker = (await findWorkerForCategory(sql, categoryId)) ?? (await findAnyWorker(sql));
+export async function autoAssignReport(sql, { reportId, categoryId, title, citizenUserId, cityCorporation = null, thana = null }) {
+    const worker = (await findWorkerForCategory(sql, categoryId, cityCorporation, thana)) ?? (await findAnyWorker(sql));
 
     if (!worker) {
         return null;

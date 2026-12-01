@@ -179,6 +179,8 @@ export async function store(req, res) {
         categoryId: categoryId,
         title: report.title,
         citizenUserId: req.user.id,
+        cityCorporation,
+        thana,
     });
 
     if (areaId && !Number.isNaN(areaId)) {
