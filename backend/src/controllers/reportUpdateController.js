@@ -1,5 +1,6 @@
 import { sql } from "../config/db.js";
 import { notFound, validationError } from "../utils/helpers.js";
+import { createNotification, notifyAdmins } from "../utils/notifications.js";
 
 async function listUpdates(reportId) {
     return sql`
@@ -33,13 +34,6 @@ function attachUpdateUser(row) {
         : null;
 
     return update;
-}
-
-async function createNotification(userId, title, message, type) {
-    await sql`
-        INSERT INTO notifications (user_id, title, message, type, is_read)
-        VALUES (${userId}, ${title}, ${message}, ${type}, false)
-    `;
 }
 
 export async function index(req, res) {
@@ -148,24 +142,21 @@ export async function store(req, res) {
         `;
     }
 
-    await createNotification(
-        report.user_id,
-        "Report Updated",
-        'There is a new update on your report "' + report.title + '".',
-        "report_update"
-    );
+    await createNotification(sql, {
+        userId: report.user_id,
+        reportId,
+        title: "Report Updated",
+        message: `There is a new update on your report "${report.title}".`,
+        type: "report_update",
+    });
 
     if (user.role === "worker") {
-        const admins = await sql`SELECT id FROM users WHERE role = 'admin'`;
-
-        for (const admin of admins) {
-            await createNotification(
-                admin.id,
-                "Report Updated by Worker",
-                "Worker " + user.name + ' added an update to "' + report.title + '".',
-                "report_update"
-            );
-        }
+        await notifyAdmins(sql, {
+            reportId,
+            title: "Report Updated by Worker",
+            message: `Worker ${user.name} added an update to "${report.title}".`,
+            type: "report_update",
+        });
     }
 
     const updateRows = await sql`

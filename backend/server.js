@@ -4,6 +4,8 @@ import path from "node:path";
 import express from "express";
 import cors from "cors";
 import apiRoutes from "./src/routes/index.js";
+import { sql } from "./src/config/db.js";
+import { startAutoAssignScheduler } from "./src/utils/autoAssign.js";
 
 // 1. Mandatory Environment Variables Check
 const requiredEnvs = ["JWT_SECRET"];
@@ -83,12 +85,16 @@ app.use((err, req, res, _next) => {
 const port = Number(process.env.PORT) || 5000;
 const environment = process.env.NODE_ENV || "development";
 
+let stopScheduler = () => {};
+
 const server = app.listen(port, () => {
   console.log(`CityFix API running on http://localhost:${port} [${environment}]`);
+  stopScheduler = startAutoAssignScheduler(sql);
 });
 
 const handleShutdown = (signal) => {
   console.log(`Received ${signal}. Closing HTTP server cleanly...`);
+  stopScheduler();
   server.close(() => {
     console.log("HTTP server closed cleanly.");
     process.exit(0);

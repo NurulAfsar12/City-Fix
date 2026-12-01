@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import Swal from "sweetalert2";
 import useAxiosSecure from "../../../Hooks/useAxiosSecure";
@@ -11,6 +11,7 @@ const ReportIssue = () => {
   const { register, handleSubmit, reset, setValue, watch } = useForm();
   const [loading, setLoading] = useState(false);
   const axiosSecure = useAxiosSecure();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const selectedCityCorporation = watch("city_corporation");
@@ -75,6 +76,9 @@ const ReportIssue = () => {
       });
 
       if (res.data.success) {
+        queryClient.invalidateQueries({ queryKey: ["notifications"] });
+        queryClient.invalidateQueries({ queryKey: ["my-issues"] });
+        queryClient.invalidateQueries({ queryKey: ["citizen-dashboard"] });
         const assigned = res.data.report?.assignment?.worker;
         Swal.fire({
           position: "top-end",

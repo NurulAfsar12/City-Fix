@@ -10,7 +10,8 @@ import {
     notFound,
     validationError,
 } from "../utils/helpers.js";
-import { autoAssignReport, notifyAreaWorkers } from "../utils/autoAssign.js";
+import { notifyAdmins } from "../utils/notifications.js";
+import { getAutoAssignDelayMinutes } from "../utils/autoAssign.js";
 
 const storage = multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, path.join(process.cwd(), "uploads", "reports")),
@@ -153,8 +154,10 @@ export async function store(req, res) {
         return validationError(res, ["The selected priority is invalid."]);
     }
 
+    const autoAssignAt = new Date(Date.now() + getAutoAssignDelayMinutes() * 60 * 1000);
+
     const rows = await sql`
-        INSERT INTO reports (user_id, category_id, area_id, city_corporation, thana, ward, title, description, location, image, status, priority)
+        INSERT INTO reports (user_id, category_id, area_id, city_corporation, thana, ward, title, description, location, image, status, priority, auto_assign_at)
         VALUES (
             ${req.user.id},
             ${categoryId},
@@ -167,35 +170,25 @@ export async function store(req, res) {
             ${body.location.trim()},
             ${imagePath},
             'pending',
-            ${priorityInput ? normalizePriority(priorityInput) : "medium"}
+            ${priorityInput ? normalizePriority(priorityInput) : "medium"},
+            ${autoAssignAt}
         )
         RETURNING id
     `;
 
     const report = await getReportWithRelations(sql, rows[0].id);
 
-    await autoAssignReport(sql, {
+    await notifyAdmins(sql, {
         reportId: report.id,
-        categoryId: categoryId,
-        title: report.title,
-        citizenUserId: req.user.id,
-        cityCorporation,
-        thana,
+        title: "New Report Submitted",
+        message: `A new ${report.category?.name ?? "civic"} report "${report.title}" was submitted in ${cityCorporation}, ${thana}, Ward ${ward}. Auto-assigns in ${getAutoAssignDelayMinutes()} minutes unless assigned manually.`,
+        type: "new_report",
     });
-
-    if (areaId && !Number.isNaN(areaId)) {
-        await notifyAreaWorkers(sql, {
-            reportId: report.id,
-            areaId: areaId,
-            categoryId: categoryId,
-            title: report.title,
-        });
-    }
 
     return res.status(201).json({
         success: true,
         message: "Report submitted successfully.",
-        report: await getReportWithRelations(sql, rows[0].id),
+        report,
     });
 }
 
@@ -342,7 +335,11 @@ export async function updateStatus(req, res) {
 
     await sql`
         UPDATE reports
-        SET status = ${status}, resolved_at = ${resolvedAt}, updated_at = NOW()
+        SET status = ${status},
+            resolved_at = ${resolvedAt},
+            completed_at = COALESCE(${resolvedAt}, completed_at),
+            auto_assign_at = CASE WHEN ${status} <> 'pending' THEN NULL ELSE auto_assign_at END,
+            updated_at = NOW()
         WHERE id = ${reportId}
     `;
 

@@ -4,6 +4,7 @@ import Logo from "../Logo/Logo";
 import { FaSun, FaMoon } from "react-icons/fa";
 import { AuthContext } from "../../Authentication/Context/AuthContext";
 import useRole from "../../Hooks/useRole";
+import NotificationBell from "./NotificationBell";
 
 const Navbar = () => {
   const { user, logOut } = useContext(AuthContext);
@@ -185,46 +186,49 @@ const Navbar = () => {
             </NavLink>
           </>
         ) : (
-          <div className="relative">
-            <div
-              className="avatar placeholder cursor-pointer"
-              onClick={() => setDropdownOpen(!dropdownOpen)}
-            >
-              <div className="bg-neutral text-neutral-content rounded-full w-10 border-2 border-primary">
-                <span className="text-xl font-bold">
-                  {(user.name || "U").charAt(0).toUpperCase()}
-                </span>
-              </div>
-            </div>
-            {dropdownOpen && (
-              <div className="absolute right-0 mt-2 w-52 bg-base-100 shadow-lg rounded-lg border border-base-200 z-50">
-                <div className="px-4 py-2 border-b border-base-200">
-                  <p className="font-semibold text-base-content capitalize">
-                    {user.name}
-                  </p>
-                  <p className="text-sm text-base-content/60">{user.email}</p>
+          <div className="flex items-center gap-3">
+            <NotificationBell />
+            <div className="relative">
+              <div
+                className="avatar placeholder cursor-pointer"
+                onClick={() => setDropdownOpen(!dropdownOpen)}
+              >
+                <div className="bg-neutral text-neutral-content rounded-full w-10 border-2 border-primary">
+                  <span className="text-xl font-bold">
+                    {(user.name || "U").charAt(0).toUpperCase()}
+                  </span>
                 </div>
-                <ul className="flex flex-col">
-                  <li>
-                    <NavLink
-                      to={dashboardPath}
-                      className="block px-4 py-2 hover:bg-base-200 text-base-content"
-                      onClick={() => setDropdownOpen(false)}
-                    >
-                      Dashboard
-                    </NavLink>
-                  </li>
-                  <li>
-                    <button
-                      onClick={handleLogout}
-                      className="w-full text-left px-4 py-2 hover:bg-base-200 text-base-content"
-                    >
-                      Logout
-                    </button>
-                  </li>
-                </ul>
               </div>
-            )}
+              {dropdownOpen && (
+                <div className="absolute right-0 mt-2 w-52 bg-base-100 shadow-lg rounded-lg border border-base-200 z-50">
+                  <div className="px-4 py-2 border-b border-base-200">
+                    <p className="font-semibold text-base-content capitalize">
+                      {user.name}
+                    </p>
+                    <p className="text-sm text-base-content/60">{user.email}</p>
+                  </div>
+                  <ul className="flex flex-col">
+                    <li>
+                      <NavLink
+                        to={dashboardPath}
+                        className="block px-4 py-2 hover:bg-base-200 text-base-content"
+                        onClick={() => setDropdownOpen(false)}
+                      >
+                        Dashboard
+                      </NavLink>
+                    </li>
+                    <li>
+                      <button
+                        onClick={handleLogout}
+                        className="w-full text-left px-4 py-2 hover:bg-base-200 text-base-content"
+                      >
+                        Logout
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -239,6 +243,10 @@ const Navbar = () => {
           <FaSun className="swap-on fill-current w-6 h-6 text-yellow-500" />
           <FaMoon className="swap-off fill-current w-6 h-6 text-gray-500" />
         </label>
+      </div>
+      {/* Mobile Notification Bell */}
+      <div className="navbar-end lg:hidden">
+        {user && <NotificationBell />}
       </div>
     </div>
   );

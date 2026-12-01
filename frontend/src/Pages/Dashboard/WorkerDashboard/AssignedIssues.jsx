@@ -28,6 +28,7 @@ const AssignedIssues = () => {
     onSuccess: (data) => {
       refetch();
       queryClient.invalidateQueries({ queryKey: ["worker-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
       Swal.fire({
         position: "top-end",
         icon: "success",

@@ -24,6 +24,29 @@ const statusBadge = (status) => {
   }
 };
 
+const formatCountdown = (autoAssignAt, nowMs) => {
+  if (!autoAssignAt) return null;
+  const targetMs = new Date(autoAssignAt).getTime();
+  if (Number.isNaN(targetMs)) return null;
+
+  const diffSec = Math.max(0, Math.floor((targetMs - nowMs) / 1000));
+  const exactTime = new Date(targetMs).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+
+  if (diffSec <= 0) {
+    return { label: "Auto-assigning soon...", exactTime };
+  }
+
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  const mm = String(mins).padStart(2, "0");
+  const ss = String(secs).padStart(2, "0");
+  return { label: `Auto-assigns in ${mm}:${ss}`, exactTime };
+};
+
 const AdminAllIssues = () => {
   const axiosSecure = useAxiosSecure();
   const queryClient = useQueryClient();
@@ -34,6 +57,7 @@ const AdminAllIssues = () => {
   const [assignModal, setAssignModal] = useState(null);
   const [selectedWorker, setSelectedWorker] = useState("");
   const [notes, setNotes] = useState("");
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     const status = searchParams.get("status");
@@ -44,11 +68,19 @@ const AdminAllIssues = () => {
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["admin-all-issues"],
+    refetchInterval: 15000,
     queryFn: async () => {
       const res = await axiosSecure.get("/reports");
       return res.data;
     },
   });
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const { data: workersData } = useQuery({
     queryKey: ["workers"],
@@ -90,6 +122,7 @@ const AdminAllIssues = () => {
       setNotes("");
       refetch();
       queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
       Swal.fire({
         position: "top-end",
         icon: "success",
@@ -116,6 +149,7 @@ const AdminAllIssues = () => {
     onSuccess: (res) => {
       refetch();
       queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
       Swal.fire({
         position: "top-end",
         icon: "success",
@@ -142,6 +176,7 @@ const AdminAllIssues = () => {
     onSuccess: () => {
       refetch();
       queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
       Swal.fire("Deleted!", "The issue has been deleted.", "success");
     },
     onError: (error) => {
@@ -265,23 +300,34 @@ const AdminAllIssues = () => {
                   </td>
                   <td className="capitalize">{report.priority}</td>
                   <td>
-                    <select
-                      className={`select select-xs w-full uppercase font-semibold text-white border-none ${statusBadge(report.status)}`}
-                      value={report.status}
-                      onChange={(e) =>
-                        statusMutation.mutate({
-                          id: report.id,
-                          status: e.target.value,
-                        })
-                      }
-                    >
-                      <option value="pending">Pending</option>
-                      <option value="in_review">In Review</option>
-                      <option value="assigned">Assigned</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="resolved">Resolved</option>
-                      <option value="rejected">Rejected</option>
-                    </select>
+                    <div className="space-y-1">
+                      <select
+                        className={`select select-xs w-full uppercase font-semibold text-white border-none ${statusBadge(report.status)}`}
+                        value={report.status}
+                        onChange={(e) =>
+                          statusMutation.mutate({
+                            id: report.id,
+                            status: e.target.value,
+                          })
+                        }
+                      >
+                        <option value="pending">Pending</option>
+                        <option value="in_review">In Review</option>
+                        <option value="assigned">Assigned</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="resolved">Resolved</option>
+                        <option value="rejected">Rejected</option>
+                      </select>
+                      {report.status === "pending" && report.auto_assign_at && (() => {
+                        const countdown = formatCountdown(report.auto_assign_at, nowMs);
+                        return countdown ? (
+                          <div className="text-[11px] font-medium text-warning leading-tight">
+                            <div>{countdown.label}</div>
+                            <div className="opacity-70">at {countdown.exactTime}</div>
+                          </div>
+                        ) : null;
+                      })()}
+                    </div>
                   </td>
                   <td>
                   {report.assignment?.worker ? (
@@ -301,23 +347,23 @@ const AdminAllIssues = () => {
                     <div className="flex gap-1">
                       {!["resolved", "rejected"].includes(report.status) && (
                         <button
-                          onClick={() => setAssignModal(report)}
-                          disabled={
-                            report.status === "assigned" ||
-                            report.status === "in_progress"
-                          }
+                          onClick={() => {
+                            setAssignModal(report);
+                            setSelectedWorker(
+                              report.assignment?.worker?.id
+                                ? String(report.assignment.worker.id)
+                                : ""
+                            );
+                          }}
                           className="btn btn-primary btn-xs text-white gap-1"
                           title={
-                            report.status === "assigned" ||
-                            report.status === "in_progress"
-                              ? "Already assigned"
+                            report.assignment?.worker
+                              ? "Reassign to another worker"
                               : "Assign to worker"
                           }
                         >
                           <FaUserPlus />
-                          {report.assignment?.worker
-                            ? ` ${report.assignment.worker.name.split(" ")[0]}`
-                            : " Assign"}
+                          {report.assignment?.worker ? "Reassign" : "Assign"}
                         </button>
                       )}
                       <button
@@ -339,7 +385,9 @@ const AdminAllIssues = () => {
       {assignModal && (
         <div className="modal modal-open">
           <div className="modal-box">
-            <h3 className="font-bold text-lg mb-1">Assign to Worker</h3>
+            <h3 className="font-bold text-lg mb-1">
+              {assignModal.assignment?.worker ? "Reassign Worker" : "Assign to Worker"}
+            </h3>
             <p className="text-sm text-base-content/60 mb-4 line-clamp-1">
               {assignModal.title}
             </p>

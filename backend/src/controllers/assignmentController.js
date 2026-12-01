@@ -5,6 +5,7 @@ import {
     notFound,
     validationError,
 } from "../utils/helpers.js";
+import { createNotification, notifyAdmins } from "../utils/notifications.js";
 
 async function listAssignments(workerId = null) {
     const filterQuery = workerId ? sql`WHERE a.worker_id = ${workerId}` : sql``;
@@ -36,13 +37,6 @@ async function listAssignments(workerId = null) {
     `;
 
     return rows.map(attachAssignmentRelations);
-}
-
-async function createNotification(userId, title, message, type) {
-    await sql`
-        INSERT INTO notifications (user_id, title, message, type, is_read)
-        VALUES (${userId}, ${title}, ${message}, ${type}, false)
-    `;
 }
 
 export async function index(req, res) {
@@ -107,19 +101,14 @@ export async function store(req, res) {
         return validationError(res, ["The selected report is invalid."]);
     }
 
-    const activeConflict = await sql`
-        SELECT id FROM assignments
+    // Cancel any existing active assignment so admins can reassign later.
+    await sql`
+        UPDATE assignments
+        SET status = 'cancelled',
+            updated_at = NOW()
         WHERE report_id = ${reportId}
           AND status IN ('assigned', 'in_progress')
-        LIMIT 1
     `;
-
-    if (activeConflict.length > 0) {
-        return res.status(422).json({
-            success: false,
-            message: "This report is already assigned.",
-        });
-    }
 
     const inserted = await sql`
         INSERT INTO assignments (report_id, worker_id, status, assigned_by, notes, assigned_at)
@@ -129,23 +118,29 @@ export async function store(req, res) {
 
     await sql`
         UPDATE reports
-        SET status = 'assigned', updated_at = NOW()
+        SET status = 'assigned',
+            assigned_worker_id = ${workerId},
+            assigned_at = NOW(),
+            auto_assign_at = NULL,
+            updated_at = NOW()
         WHERE id = ${reportId}
     `;
 
-    await createNotification(
-        worker.id,
-        "New Report Assigned",
-        `A new civic report has been assigned to you: ${report.title}`,
-        "assignment"
-    );
+    await createNotification(sql, {
+        userId: worker.id,
+        reportId: report.id,
+        title: "New Report Assigned",
+        message: `A new civic report has been assigned to you: "${report.title}".`,
+        type: "assignment",
+    });
 
-    await createNotification(
-        report.user_id,
-        "Report Assigned",
-        `Your report "${report.title}" has been assigned to a field worker.`,
-        "report_update"
-    );
+    await createNotification(sql, {
+        userId: report.user_id,
+        reportId: report.id,
+        title: "Report Assigned",
+        message: `Your report "${report.title}" has been assigned to a field worker.`,
+        type: "report_update",
+    });
 
     const assignment = await getAssignmentWithRelations(sql, inserted[0].id);
 
@@ -235,7 +230,10 @@ export async function updateStatus(req, res) {
     } else if (status === "completed") {
         await sql`
             UPDATE reports
-            SET status = 'resolved', resolved_at = NOW(), updated_at = NOW()
+            SET status = 'resolved',
+                completed_at = NOW(),
+                resolved_at = NOW(),
+                updated_at = NOW()
             WHERE id = ${assignment.report_id}
         `;
     }
@@ -246,20 +244,33 @@ export async function updateStatus(req, res) {
         completed: `Your report "${assignment.report.title}" has been resolved.`,
     };
 
-    await createNotification(
-        assignment.report.user_id,
-        "Report Status Updated",
-        messages[status] ?? "Your report status has been updated.",
-        "report_update"
-    );
+    await createNotification(sql, {
+        userId: assignment.report.user_id,
+        reportId: assignment.report_id,
+        title: "Report Status Updated",
+        message: messages[status] ?? "Your report status has been updated.",
+        type: "report_update",
+    });
+
+    if (status === "completed") {
+        const workerName = assignment.worker?.name || req.user.name || "A worker";
+        await notifyAdmins(sql, {
+            reportId: assignment.report_id,
+            title: "Task Completed",
+            message: `${workerName} completed the assigned report "${assignment.report.title}".`,
+            type: "report_completed",
+            excludeUserId: req.user.id,
+        });
+    }
 
     if (req.user.role === "admin") {
-        await createNotification(
-            assignment.worker_id,
-            "Assignment Status Updated",
-            `Assignment for "${assignment.report.title}" is now ${status}.`,
-            "assignment"
-        );
+        await createNotification(sql, {
+            userId: assignment.worker_id,
+            reportId: assignment.report_id,
+            title: "Assignment Status Updated",
+            message: `Assignment for "${assignment.report.title}" is now ${status}.`,
+            type: "assignment",
+        });
     }
 
     const fresh = await getAssignmentWithRelations(sql, assignmentId);

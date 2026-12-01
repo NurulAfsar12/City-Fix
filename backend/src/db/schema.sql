@@ -50,6 +50,10 @@ CREATE TABLE IF NOT EXISTS reports (
         CHECK (status IN ('pending', 'in_review', 'assigned', 'in_progress', 'resolved', 'rejected')),
     priority VARCHAR(20) NOT NULL DEFAULT 'medium'
         CHECK (priority IN ('low', 'normal', 'medium', 'high', 'urgent')),
+    assigned_worker_id INTEGER REFERENCES users (id) ON DELETE SET NULL,
+    auto_assign_at TIMESTAMPTZ,
+    assigned_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
     resolved_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -125,6 +129,10 @@ ALTER TABLE reports ADD COLUMN IF NOT EXISTS area_id INTEGER REFERENCES areas (i
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS city_corporation VARCHAR(120);
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS thana VARCHAR(120);
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS ward VARCHAR(20);
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS assigned_worker_id INTEGER REFERENCES users (id) ON DELETE SET NULL;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS auto_assign_at TIMESTAMPTZ;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMPTZ;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_removed BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ;
@@ -143,6 +151,7 @@ CREATE INDEX IF NOT EXISTS idx_reports_user_id ON reports (user_id);
 CREATE INDEX IF NOT EXISTS idx_reports_category_id ON reports (category_id);
 CREATE INDEX IF NOT EXISTS idx_reports_area_id ON reports (area_id);
 CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status);
+CREATE INDEX IF NOT EXISTS idx_reports_auto_assign_at ON reports (status, auto_assign_at);
 CREATE INDEX IF NOT EXISTS idx_assignments_worker_id ON assignments (worker_id);
 CREATE INDEX IF NOT EXISTS idx_assignments_report_id ON assignments (report_id);
 CREATE INDEX IF NOT EXISTS idx_worker_categories_worker_id ON worker_categories (worker_id);
