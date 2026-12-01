@@ -4,11 +4,26 @@ import { publicUser, validationError } from "../utils/helpers.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+async function ensureWorkerThanasTable() {
+    await sql`
+        CREATE TABLE IF NOT EXISTS worker_thanas (
+            id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            worker_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+            city_corporation VARCHAR(120) NOT NULL,
+            thana VARCHAR(120) NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (worker_id, city_corporation, thana)
+        )
+    `;
+}
+
 export async function index(req, res) {
+    await ensureWorkerThanasTable();
     const workers = await sql`
-        SELECT id, name, email, phone
+        SELECT id, name, email, phone, is_removed
         FROM users
-        WHERE role = 'worker'
+        WHERE role = 'worker' AND is_removed = false
         ORDER BY name ASC
     `;
 
@@ -193,12 +208,15 @@ export async function store(req, res) {
         `;
     }
 
-    for (const t of uniqueThanas) {
-        await sql`
-            INSERT INTO worker_thanas (worker_id, city_corporation, thana)
-            VALUES (${worker.id}, ${t.city_corporation}, ${t.thana})
-            ON CONFLICT (worker_id, city_corporation, thana) DO NOTHING
-        `;
+    if (uniqueThanas.length > 0) {
+        await ensureWorkerThanasTable();
+        for (const t of uniqueThanas) {
+            await sql`
+                INSERT INTO worker_thanas (worker_id, city_corporation, thana)
+                VALUES (${worker.id}, ${t.city_corporation}, ${t.thana})
+                ON CONFLICT (worker_id, city_corporation, thana) DO NOTHING
+            `;
+        }
     }
 
     const categories = await sql`

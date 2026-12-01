@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useSearchParams } from "react-router";
 import Swal from "sweetalert2";
 import useAxiosSecure from "../../../Hooks/useAxiosSecure";
 import {
@@ -26,10 +27,20 @@ const statusBadge = (status) => {
 const AdminAllIssues = () => {
   const axiosSecure = useAxiosSecure();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState("all");
   const [assignModal, setAssignModal] = useState(null);
   const [selectedWorker, setSelectedWorker] = useState("");
   const [notes, setNotes] = useState("");
+
+  useEffect(() => {
+    const status = searchParams.get("status");
+    const priority = searchParams.get("priority");
+    setStatusFilter(status || "all");
+    setPriorityFilter(priority || "all");
+  }, [searchParams]);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["admin-all-issues"],
@@ -168,27 +179,54 @@ const AdminAllIssues = () => {
 
   const reports = data?.reports || [];
 
-  const filteredReports = search
-    ? reports.filter(
-        (r) =>
-          r.title?.toLowerCase().includes(search.toLowerCase()) ||
-          r.location?.toLowerCase().includes(search.toLowerCase())
-      )
-    : reports;
+  const filteredReports = reports.filter((r) => {
+    const q = search.toLowerCase();
+    const matchesSearch =
+      !q ||
+      r.title?.toLowerCase().includes(q) ||
+      r.location?.toLowerCase().includes(q) ||
+      r.category?.name?.toLowerCase().includes(q) ||
+      r.user?.name?.toLowerCase().includes(q);
+
+    const matchesStatus =
+      statusFilter === "all" ||
+      (statusFilter === "pending" && ["pending", "in_review"].includes(r.status)) ||
+      (statusFilter === "in_progress" && ["assigned", "in_progress"].includes(r.status)) ||
+      r.status === statusFilter;
+
+    const matchesPriority = priorityFilter === "all" || r.priority === priorityFilter;
+    return matchesSearch && matchesStatus && matchesPriority;
+  });
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <h2 className="text-2xl font-extrabold">All Issues</h2>
-        <div className="relative w-full md:w-72">
-          <input
-            type="text"
-            placeholder="Search issues..."
-            className="input input-bordered w-full pl-10"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+        <div className="flex flex-col md:flex-row gap-2 w-full md:w-auto">
+          <div className="relative w-full md:w-64">
+            <input
+              type="text"
+              placeholder="Search issues..."
+              className="input input-bordered w-full pl-10"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <FaSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+          </div>
+          <select className="select select-bordered" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="all">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <select className="select select-bordered" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}>
+            <option value="all">All Priority</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="urgent">Urgent</option>
+          </select>
         </div>
       </div>
 
@@ -220,7 +258,11 @@ const AdminAllIssues = () => {
                       </div>
                     </div>
                   </td>
-                  <td>{report.user?.name}</td>
+                  <td>
+                    {report.user?.id ? (
+                      <Link to={`/dashboard/admin/users/${report.user.id}`} className="link link-primary">{report.user.name}</Link>
+                    ) : report.user?.name}
+                  </td>
                   <td className="capitalize">{report.priority}</td>
                   <td>
                     <select
@@ -244,9 +286,9 @@ const AdminAllIssues = () => {
                   <td>
                   {report.assignment?.worker ? (
                     <div>
-                      <div className="font-semibold text-sm">
+                      <Link to={`/dashboard/admin/users/${report.assignment.worker.id}`} className="font-semibold text-sm link link-primary">
                         {report.assignment.worker.name}
-                      </div>
+                      </Link>
                       <div className="text-xs opacity-50">
                         {report.assignment.status.replace("_", " ")}
                       </div>

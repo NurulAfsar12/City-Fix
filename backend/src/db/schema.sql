@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS users (
     password TEXT NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'citizen' CHECK (role IN ('citizen', 'admin', 'worker')),
     profile_image VARCHAR(255),
+    is_removed BOOLEAN NOT NULL DEFAULT FALSE,
+    removed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -123,6 +125,19 @@ ALTER TABLE reports ADD COLUMN IF NOT EXISTS area_id INTEGER REFERENCES areas (i
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS city_corporation VARCHAR(120);
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS thana VARCHAR(120);
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS ward VARCHAR(20);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_removed BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS worker_thanas (
+    id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    worker_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    city_corporation VARCHAR(120) NOT NULL,
+    thana VARCHAR(120) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (worker_id, city_corporation, thana)
+);
 
 CREATE INDEX IF NOT EXISTS idx_reports_user_id ON reports (user_id);
 CREATE INDEX IF NOT EXISTS idx_reports_category_id ON reports (category_id);

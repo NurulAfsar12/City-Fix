@@ -47,9 +47,23 @@ export async function register(req, res) {
         return validationError(res, errors);
     }
 
-    const existing = await sql`SELECT id FROM users WHERE email = ${cleanEmail} LIMIT 1`;
+    let existing;
+    try {
+        existing = await sql`SELECT id, is_removed FROM users WHERE email = ${cleanEmail} LIMIT 1`;
+    } catch (err) {
+        if (err?.code === "42703") {
+            existing = await sql`SELECT id FROM users WHERE email = ${cleanEmail} LIMIT 1`;
+        } else throw err;
+    }
 
     if (existing.length > 0) {
+        if (existing[0].is_removed) {
+            return res.status(403).json({
+                success: false,
+                message: "This email cannot be used to create an account.",
+                errors: ["This email cannot be used to create an account."],
+            });
+        }
         return validationError(res, ["The email has already been taken."]);
     }
 
@@ -91,12 +105,24 @@ export async function login(req, res) {
         return validationError(res, errors);
     }
 
-    const rows = await sql`
-        SELECT id, name, email, phone, role, profile_image, password, created_at, updated_at
-        FROM users
-        WHERE email = ${cleanEmail}
-        LIMIT 1
-    `;
+    let rows;
+    try {
+        rows = await sql`
+            SELECT id, name, email, phone, role, profile_image, password, is_removed, created_at, updated_at
+            FROM users
+            WHERE email = ${cleanEmail}
+            LIMIT 1
+        `;
+    } catch (err) {
+        if (err?.code === "42703") {
+            rows = await sql`
+                SELECT id, name, email, phone, role, profile_image, password, created_at, updated_at
+                FROM users
+                WHERE email = ${cleanEmail}
+                LIMIT 1
+            `;
+        } else throw err;
+    }
 
     const user = rows[0];
 
@@ -105,6 +131,14 @@ export async function login(req, res) {
             success: false,
             message: "The provided credentials are incorrect.",
             errors: ["The provided credentials are incorrect."],
+        });
+    }
+
+    if (user.is_removed) {
+        return res.status(403).json({
+            success: false,
+            message: "Your account has been removed. Contact administrator.",
+            errors: ["Your account has been removed. Contact administrator."],
         });
     }
 

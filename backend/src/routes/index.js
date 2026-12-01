@@ -3,6 +3,7 @@ import { Router } from "express";
 import { register, login, logout, user } from "../controllers/authController.js";
 import { index as categoriesIndex } from "../controllers/categoryController.js";
 import { index as areasIndex } from "../controllers/areaController.js";
+import { index as usersIndex, show as usersShow, remove as usersRemove } from "../controllers/userController.js";
 import {
     index as workersIndex,
     store as workersStore,
@@ -54,6 +55,9 @@ router.post("/logout", auth(logout));
 router.get("/categories", auth(categoriesIndex));
 router.get("/areas", auth(areasIndex));
 
+router.get("/users", auth(usersIndex));
+router.get("/users/:id", auth(usersShow));
+router.patch("/users/:id/remove", auth(usersRemove));
 router.get("/workers", auth(workersIndex));
 router.post("/workers", auth(workersStore));
 

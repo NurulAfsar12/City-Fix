@@ -52,6 +52,16 @@ const AdminDashboard = () => {
             </NavLink>
           </li>
           <li>
+            <NavLink to="/dashboard/admin/users">
+              <FaUsers /> Users
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/dashboard/admin/categories">
+              <FaClipboardList /> Categories
+            </NavLink>
+          </li>
+          <li>
             <NavLink to="/dashboard/admin/all-issues">
               <FaClipboardList /> All Issues
             </NavLink>

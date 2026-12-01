@@ -47,57 +47,17 @@ const AdminOverview = () => {
 
       {/* Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <StatsCard
-          icon={<FaClipboardList />}
-          title="Total Reports"
-          value={stats.total_reports ?? 0}
-          color="primary"
-        />
-        <StatsCard
-          icon={<FaClock />}
-          title="Pending"
-          value={stats.pending_reports ?? 0}
-          color="warning"
-        />
-        <StatsCard
-          icon={<FaTools />}
-          title="In Progress"
-          value={stats.in_progress_reports ?? 0}
-          color="info"
-        />
-        <StatsCard
-          icon={<FaCheckDouble />}
-          title="Resolved"
-          value={stats.resolved_reports ?? 0}
-          color="success"
-        />
-        <StatsCard
-          icon={<FaExclamationTriangle />}
-          title="Urgent"
-          value={stats.urgent_reports ?? 0}
-          color="error"
-        />
+        <StatsCard icon={<FaClipboardList />} title="Total Reports" value={stats.total_reports ?? 0} color="primary" to="/dashboard/admin/all-issues" />
+        <StatsCard icon={<FaClock />} title="Pending" value={stats.pending_reports ?? 0} color="warning" to="/dashboard/admin/all-issues?status=pending" />
+        <StatsCard icon={<FaTools />} title="In Progress" value={stats.in_progress_reports ?? 0} color="info" to="/dashboard/admin/all-issues?status=in_progress" />
+        <StatsCard icon={<FaCheckDouble />} title="Resolved" value={stats.resolved_reports ?? 0} color="success" to="/dashboard/admin/all-issues?status=resolved" />
+        <StatsCard icon={<FaExclamationTriangle />} title="Urgent" value={stats.urgent_reports ?? 0} color="error" to="/dashboard/admin/all-issues?priority=urgent" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <StatsCard
-          icon={<span className="font-bold">C</span>}
-          title="Total Citizens"
-          value={stats.total_citizens ?? 0}
-          color="secondary"
-        />
-        <StatsCard
-          icon={<span className="font-bold">W</span>}
-          title="Total Workers"
-          value={stats.total_workers ?? 0}
-          color="success"
-        />
-        <StatsCard
-          icon={<span className="font-bold">K</span>}
-          title="Active Categories"
-          value={stats.total_categories ?? 0}
-          color="info"
-        />
+        <StatsCard icon={<span className="font-bold">C</span>} title="Total Citizens" value={stats.total_citizens ?? 0} color="secondary" to="/dashboard/admin/users?role=citizen" />
+        <StatsCard icon={<span className="font-bold">W</span>} title="Total Workers" value={stats.total_workers ?? 0} color="success" to="/dashboard/admin/manage-staff" />
+        <StatsCard icon={<span className="font-bold">K</span>} title="Active Categories" value={stats.total_categories ?? 0} color="info" to="/dashboard/admin/categories" />
       </div>
 
       {/* Recent Reports */}
@@ -133,7 +93,9 @@ const AdminOverview = () => {
                         <div className="text-sm opacity-50 line-clamp-1">{report.location}</div>
                       </div>
                     </td>
-                    <td>{report.user?.name}</td>
+                    <td>
+                      {report.user?.id ? <Link to={`/dashboard/admin/users/${report.user.id}`} className="link link-primary">{report.user.name}</Link> : report.user?.name}
+                    </td>
                     <td>
                       <span
                         className={`badge badge-sm text-white uppercase ${

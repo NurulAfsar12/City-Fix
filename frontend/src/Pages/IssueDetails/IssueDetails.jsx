@@ -1,5 +1,5 @@
 import React from "react";
-import { useParams, useNavigate } from "react-router";
+import { useParams, useNavigate, Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import useAxiosSecure from "../../Hooks/useAxiosSecure";
 import useAuth from "../../Hooks/useAuth";
@@ -202,7 +202,11 @@ const IssueDetails = () => {
                 </div>
               </div>
               <div>
-                <p className="font-semibold">{reporter?.name}</p>
+                {user?.role === "admin" && reporter?.id ? (
+                  <Link to={`/dashboard/admin/users/${reporter.id}`} className="font-semibold link link-primary">{reporter?.name}</Link>
+                ) : (
+                  <p className="font-semibold">{reporter?.name}</p>
+                )}
                 <p className="text-xs text-base-content/60">Citizen</p>
               </div>
             </div>
@@ -223,7 +227,11 @@ const IssueDetails = () => {
                   </div>
                 </div>
                 <div>
-                  <p className="font-semibold">{assignment.worker.name}</p>
+                  {user?.role === "admin" ? (
+                    <Link to={`/dashboard/admin/users/${assignment.worker.id}`} className="font-semibold link link-primary">{assignment.worker.name}</Link>
+                  ) : (
+                    <p className="font-semibold">{assignment.worker.name}</p>
+                  )}
                   <p className="text-sm text-base-content/60">Staff Member</p>
                   <p className="text-xs text-base-content/40 mt-1 flex items-center gap-1">
                     <FaEnvelope /> {assignment.worker.email}

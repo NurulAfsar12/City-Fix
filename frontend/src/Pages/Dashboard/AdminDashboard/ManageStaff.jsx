@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router";
 import Swal from "sweetalert2";
 import useAxiosSecure from "../../../Hooks/useAxiosSecure";
 import { DHAKA_LOCATIONS } from "../../../data/dhakaLocations";
@@ -269,7 +270,7 @@ const ManageStaff = () => {
                           </span>
                         </div>
                       </div>
-                      <div className="font-bold">{worker.name}</div>
+                      <Link to={`/dashboard/admin/users/${worker.id}`} className="font-bold link link-primary">{worker.name}</Link>
                     </div>
                   </td>
                   <td>{worker.email}</td>

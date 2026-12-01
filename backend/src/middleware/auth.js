@@ -24,18 +24,31 @@ export async function requireAuth(req, res, next) {
         });
     }
 
-    const rows = await sql`
-        SELECT id, name, email, phone, role, profile_image, created_at, updated_at
-        FROM users
-        WHERE id = ${payload.sub}
-        LIMIT 1
-    `;
+    let rows;
+    try {
+        rows = await sql`
+            SELECT id, name, email, phone, role, profile_image, is_removed, created_at, updated_at
+            FROM users
+            WHERE id = ${payload.sub}
+            LIMIT 1
+        `;
+    } catch (err) {
+        if (err?.code === "42703") {
+            rows = await sql`
+                SELECT id, name, email, phone, role, profile_image, created_at, updated_at
+                FROM users
+                WHERE id = ${payload.sub}
+                LIMIT 1
+            `;
+        } else throw err;
+    }
 
     if (rows.length === 0) {
-        return res.status(401).json({
-            success: false,
-            message: "User no longer exists.",
-        });
+        return res.status(401).json({ success: false, message: "User no longer exists." });
+    }
+
+    if (rows[0].is_removed) {
+        return res.status(403).json({ success: false, message: "Your account has been removed. Contact administrator." });
     }
 
     req.user = rows[0];

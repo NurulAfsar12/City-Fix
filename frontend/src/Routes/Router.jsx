@@ -23,6 +23,9 @@ import AdminDashboard from "../Pages/Dashboard/AdminDashboard/AdminDashboard";
 import AdminOverview from "../Pages/Dashboard/AdminDashboard/AdminOverview";
 import ManageStaff from "../Pages/Dashboard/AdminDashboard/ManageStaff";
 import AdminAllIssues from "../Pages/Dashboard/AdminDashboard/AdminAllIssues";
+import ManageUsers from "../Pages/Dashboard/AdminDashboard/ManageUsers";
+import ManageCategories from "../Pages/Dashboard/AdminDashboard/ManageCategories";
+import AdminUserProfile from "../Pages/Dashboard/AdminDashboard/UserProfile";
 import AdminProfile from "../Pages/Dashboard/AdminDashboard/AdminProfile";
 import WorkerProfile from "../Pages/Dashboard/WorkerDashboard/WorkerProfile";
 import TopIssues from "../Pages/TopIssues/TopIssues";
@@ -97,6 +100,18 @@ const router = createBrowserRouter([
           {
             path: "all-issues",
             element: <AdminAllIssues />,
+          },
+          {
+            path: "users",
+            element: <ManageUsers />,
+          },
+          {
+            path: "users/:id",
+            element: <AdminUserProfile />,
+          },
+          {
+            path: "categories",
+            element: <ManageCategories />,
           },
           {
             path: "profile",

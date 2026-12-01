@@ -15,7 +15,7 @@ async function findWorkerForCategory(sql, categoryId, cityCorporation = null, th
                 (SELECT COUNT(*)::int FROM worker_categories wc2 WHERE wc2.worker_id = u.id) AS category_count
             FROM worker_categories wc
             JOIN worker_thanas wt ON wt.worker_id = wc.worker_id
-            JOIN users u ON u.id = wc.worker_id AND u.role = 'worker'
+            JOIN users u ON u.id = wc.worker_id AND u.role = 'worker' AND u.is_removed = false
             WHERE wc.category_id = ${categoryId}
               AND wt.city_corporation = ${cityCorporation}
               AND wt.thana = ${thana}
@@ -32,7 +32,7 @@ async function findWorkerForCategory(sql, categoryId, cityCorporation = null, th
             (SELECT COUNT(*)::int FROM assignments a WHERE a.worker_id = u.id AND a.status IN ('assigned', 'in_progress')) AS active_count,
             (SELECT COUNT(*)::int FROM worker_categories wc2 WHERE wc2.worker_id = u.id) AS category_count
         FROM worker_categories wc
-        JOIN users u ON u.id = wc.worker_id AND u.role = 'worker'
+        JOIN users u ON u.id = wc.worker_id AND u.role = 'worker' AND u.is_removed = false
         WHERE wc.category_id = ${categoryId}
         ORDER BY active_count ASC, category_count ASC, u.id ASC
         LIMIT 1
@@ -53,7 +53,7 @@ async function findAnyWorker(sql) {
                   AND a.status IN ('assigned', 'in_progress')
             ) AS active_count
         FROM users u
-        WHERE u.role = 'worker'
+        WHERE u.role = 'worker' AND u.is_removed = false
         ORDER BY active_count ASC, u.id ASC
         LIMIT 1
     `;
@@ -126,19 +126,19 @@ export async function notifyAreaWorkers(sql, { reportId, areaId, categoryId, tit
             SELECT DISTINCT u.id
             FROM worker_areas wa
             JOIN worker_categories wc ON wc.worker_id = wa.worker_id
-            JOIN users u ON u.id = wa.worker_id AND u.role = 'worker'
+            JOIN users u ON u.id = wa.worker_id AND u.role = 'worker' AND u.is_removed = false
             WHERE wa.area_id = ${areaId} AND wc.category_id = ${categoryId}
         `,
         sql`
             SELECT DISTINCT u.id
             FROM worker_categories wc
-            JOIN users u ON u.id = wc.worker_id AND u.role = 'worker'
+            JOIN users u ON u.id = wc.worker_id AND u.role = 'worker' AND u.is_removed = false
             WHERE wc.category_id = ${categoryId}
         `,
         sql`
             SELECT DISTINCT u.id
             FROM worker_areas wa
-            JOIN users u ON u.id = wa.worker_id AND u.role = 'worker'
+            JOIN users u ON u.id = wa.worker_id AND u.role = 'worker' AND u.is_removed = false
             WHERE wa.area_id = ${areaId}
         `,
     ]);
@@ -146,7 +146,7 @@ export async function notifyAreaWorkers(sql, { reportId, areaId, categoryId, tit
     let matches = exact.length > 0 ? exact : category.length > 0 ? category : area;
 
     if (matches.length === 0) {
-        matches = await sql`SELECT id FROM users WHERE role = 'worker'`;
+        matches = await sql`SELECT id FROM users WHERE role = 'worker' AND is_removed = false`;
     }
 
     const recipientIds = [...new Set(matches.map((row) => row.id))];
