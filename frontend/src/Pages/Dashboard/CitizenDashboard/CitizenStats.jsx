@@ -1,6 +1,6 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import useAxiosSecure from "../../../Hooks/useAxiosSecure";
 import StatsCard from "../../../Components/Dashboard/StatsCard";
 import { APP_URL } from "../../../Utils/constants";
@@ -13,6 +13,7 @@ import {
 
 const CitizenStats = () => {
   const axiosSecure = useAxiosSecure();
+  const navigate = useNavigate();
 
   const { data, isLoading } = useQuery({
     queryKey: ["citizen-dashboard"],
@@ -52,24 +53,28 @@ const CitizenStats = () => {
           title="Total Reports"
           value={stats.total_reports ?? 0}
           color="primary"
+          to="/dashboard/citizen/my-issues"
         />
         <StatsCard
           icon={<FaClock />}
           title="Pending"
           value={stats.pending_reports ?? 0}
           color="warning"
+          to="/dashboard/citizen/my-issues?status=pending"
         />
         <StatsCard
           icon={<FaTools />}
           title="In Progress"
           value={stats.in_progress_reports ?? 0}
           color="info"
+          to="/dashboard/citizen/my-issues?status=in_progress"
         />
         <StatsCard
           icon={<FaCheckDouble />}
           title="Resolved"
           value={stats.resolved_reports ?? 0}
           color="success"
+          to="/dashboard/citizen/my-issues?status=resolved"
         />
       </div>
 
@@ -99,7 +104,11 @@ const CitizenStats = () => {
               </thead>
               <tbody>
                 {recentReports.map((report) => (
-                  <tr key={report.id}>
+                  <tr
+                    key={report.id}
+                    onClick={() => navigate(`/issue-details/${report.id}`)}
+                    className="cursor-pointer hover:bg-base-200/60 transition-colors"
+                  >
                     <td>
                       <div className="flex items-center gap-3">
                         <div className="avatar">
@@ -115,7 +124,13 @@ const CitizenStats = () => {
                           </div>
                         </div>
                         <div>
-                          <div className="font-bold line-clamp-1">{report.title}</div>
+                          <Link
+                            to={`/issue-details/${report.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-bold link link-primary line-clamp-1"
+                          >
+                            {report.title}
+                          </Link>
                           <div className="text-sm opacity-50 line-clamp-1">{report.location}</div>
                         </div>
                       </div>

@@ -93,18 +93,35 @@ const AdminAllIssues = () => {
 
   const workers = workersData?.workers || [];
 
-  // Only show workers that cover the report's category (fall back to all workers)
-  const assignableWorkers = assignModal
-    ? workers.filter(
-        (worker) =>
-          !assignModal.category ||
-          (worker.categories || []).some(
-            (category) => category.id === assignModal.category.id
-          )
-      )
-    : workers;
-  const workerOptions =
-    assignableWorkers.length > 0 ? assignableWorkers : workers;
+  const isWorkerEligible = (worker, report) => {
+    if (!report) return false;
+    const categoryMatch =
+      !report.category?.id ||
+      (worker.categories || []).some((category) => category.id === report.category.id);
+
+    let locationMatch = true;
+    if (report.city_corporation && report.thana) {
+      locationMatch = (worker.thanas || []).some(
+        (t) =>
+          t.city_corporation?.toLowerCase() === report.city_corporation.toLowerCase() &&
+          t.thana?.toLowerCase() === report.thana.toLowerCase()
+      );
+    } else if (report.area?.id) {
+      locationMatch = (worker.areas || []).some((a) => a.id === report.area.id);
+    }
+
+    return categoryMatch && locationMatch;
+  };
+
+  const eligibleWorkers = assignModal
+    ? workers.filter((worker) => isWorkerEligible(worker, assignModal))
+    : [];
+  const otherWorkers = assignModal
+    ? workers.filter((worker) => !isWorkerEligible(worker, assignModal))
+    : [];
+  const selectedWorkerObj = workers.find((w) => String(w.id) === String(selectedWorker));
+  const isForceAssign =
+    Boolean(assignModal && selectedWorkerObj && !isWorkerEligible(selectedWorkerObj, assignModal));
 
   // Assign a report to a worker
   const assignMutation = useMutation({
@@ -388,35 +405,94 @@ const AdminAllIssues = () => {
             <h3 className="font-bold text-lg mb-1">
               {assignModal.assignment?.worker ? "Reassign Worker" : "Assign to Worker"}
             </h3>
-            <p className="text-sm text-base-content/60 mb-4 line-clamp-1">
+            <p className="text-sm text-base-content/60 mb-2 line-clamp-1">
               {assignModal.title}
             </p>
+            <div className="flex flex-wrap gap-1.5 mb-4">
+              {assignModal.category?.name && (
+                <span className="badge badge-outline badge-sm">{assignModal.category.name}</span>
+              )}
+              {(assignModal.thana || assignModal.city_corporation) && (
+                <span className="badge badge-outline badge-sm">
+                  {[assignModal.thana, assignModal.city_corporation].filter(Boolean).join(", ")}
+                </span>
+              )}
+              <span
+                className={`badge badge-sm text-white ${
+                  eligibleWorkers.length > 0 ? "badge-success" : "badge-warning"
+                }`}
+              >
+                {eligibleWorkers.length} Eligible
+              </span>
+            </div>
+
+            {eligibleWorkers.length > 0 && (
+              <div className="mb-3 p-2.5 rounded-xl bg-success/10 border border-success/20">
+                <p className="text-xs font-semibold text-success mb-1.5">
+                  Eligible Worker(s) for this Thana &amp; Category:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {eligibleWorkers.map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => setSelectedWorker(String(w.id))}
+                      className={`btn btn-xs ${
+                        String(selectedWorker) === String(w.id)
+                          ? "btn-success text-white"
+                          : "btn-outline btn-success"
+                      }`}
+                    >
+                      {w.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-base-content/70 mb-1">
-                  Select Staff Member
+                  Select Staff Member (Eligible or Force Assign)
                 </label>
                 <select
                   className="select select-bordered w-full"
                   value={selectedWorker}
                   onChange={(e) => setSelectedWorker(e.target.value)}
-                  defaultValue=""
                 >
                   <option value="" disabled>
                     Choose a worker
                   </option>
-                  {workerOptions.map((worker) => (
-                    <option key={worker.id} value={worker.id}>
-                      {worker.name} ({worker.email})
-                    </option>
-                  ))}
+                  {eligibleWorkers.length > 0 && (
+                    <optgroup label="Eligible Workers (Matches Thana/Area & Category)">
+                      {eligibleWorkers.map((worker) => (
+                        <option key={worker.id} value={worker.id}>
+                          {worker.name} ({worker.email})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {otherWorkers.length > 0 && (
+                    <optgroup label="Other Workers (Force Assign)">
+                      {otherWorkers.map((worker) => (
+                        <option key={worker.id} value={worker.id}>
+                          {worker.name} ({worker.email})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
-                <p className="text-xs text-base-content/50 mt-1">
-                  {assignableWorkers.length > 0
-                    ? "Showing workers for this issue's category."
-                    : "No category-matched workers; showing all workers."}
-                </p>
+                {isForceAssign ? (
+                  <p className="text-xs text-warning mt-1 font-medium">
+                    Force assigning outside this report&apos;s thana/area or category.
+                  </p>
+                ) : (
+                  <p className="text-xs text-base-content/50 mt-1">
+                    {eligibleWorkers.length > 0
+                      ? "Click an eligible worker above or choose any worker to force assign."
+                      : "No worker matches this thana & category; select any worker to force assign."}
+                  </p>
+                )}
               </div>
 
               <div>

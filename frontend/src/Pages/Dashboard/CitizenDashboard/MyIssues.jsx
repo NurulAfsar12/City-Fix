@@ -1,6 +1,6 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import useAxiosSecure from "../../../Hooks/useAxiosSecure";
 import { APP_URL } from "../../../Utils/constants";
 import { FaEye } from "react-icons/fa";
@@ -22,6 +22,8 @@ const statusBadge = (status) => {
 
 const MyIssues = () => {
   const axiosSecure = useAxiosSecure();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusFilter = searchParams.get("status") || "all";
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["my-issues"],
@@ -39,15 +41,37 @@ const MyIssues = () => {
     );
   }
 
-  const reports = data?.reports || [];
+  const allReports = data?.reports || [];
+  const reports = allReports.filter((r) => {
+    if (statusFilter === "all") return true;
+    if (statusFilter === "pending") return ["pending", "in_review"].includes(r.status);
+    if (statusFilter === "in_progress") return ["assigned", "in_progress"].includes(r.status);
+    return r.status === statusFilter;
+  });
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <h2 className="text-2xl font-extrabold">My Issues</h2>
-        <Link to="/dashboard/citizen/report-issue" className="btn btn-primary text-white btn-sm">
-          + Report New Issue
-        </Link>
+        <div className="flex items-center gap-2">
+          <select
+            className="select select-bordered select-sm"
+            value={statusFilter}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSearchParams(val === "all" ? {} : { status: val });
+            }}
+          >
+            <option value="all">All Status</option>
+            <option value="pending">Pending</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <Link to="/dashboard/citizen/report-issue" className="btn btn-primary text-white btn-sm">
+            + Report New Issue
+          </Link>
+        </div>
       </div>
 
       {reports.length === 0 ? (

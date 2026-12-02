@@ -1,16 +1,10 @@
 import React from "react";
-import { NavLink, Outlet, useNavigate } from "react-router";
-import { FaHome, FaTasks, FaUser, FaBars, FaSignOutAlt } from "react-icons/fa";
+import { NavLink, Outlet } from "react-router";
+import { FaHome, FaTasks, FaUser, FaBars } from "react-icons/fa";
 import useAuth from "../../../Hooks/useAuth";
 
 const WorkerDashboard = () => {
-  const { user, logOut } = useAuth();
-  const navigate = useNavigate();
-
-  const handleLogout = async () => {
-    await logOut();
-    navigate("/login");
-  };
+  const { user } = useAuth();
 
   return (
     <div className="drawer lg:drawer-open">
@@ -62,11 +56,6 @@ const WorkerDashboard = () => {
             <NavLink to="/">
               <FaHome /> Home
             </NavLink>
-          </li>
-          <li>
-            <button onClick={handleLogout} className="text-error">
-              <FaSignOutAlt /> Logout
-            </button>
           </li>
         </ul>
       </div>

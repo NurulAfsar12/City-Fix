@@ -2,12 +2,12 @@ import { createNotification, notifyAdmins } from "./notifications.js";
 
 export function getAutoAssignDelayMinutes() {
     const raw = Number(process.env.AUTO_ASSIGN_DELAY_MINUTES);
-    return Number.isFinite(raw) && raw > 0 ? raw : 5;
+    return Number.isFinite(raw) && raw > 0 ? raw : 2;
 }
 
 async function findWorkerByLocation(sql, { areaId = null, cityCorporation = null, thana = null, categoryId = null }) {
-    // 1. Match by city_corporation + thana (preferred 3-level location)
-    if (cityCorporation && thana) {
+    // 1. Match BOTH city_corporation + thana AND category
+    if (cityCorporation && thana && categoryId) {
         const rows = await sql`
             SELECT
                 u.id,
@@ -18,26 +18,20 @@ async function findWorkerByLocation(sql, { areaId = null, cityCorporation = null
                     FROM assignments a
                     WHERE a.worker_id = u.id
                       AND a.status IN ('assigned', 'in_progress')
-                ) AS active_count,
-                CASE
-                    WHEN EXISTS (
-                        SELECT 1 FROM worker_categories wc
-                        WHERE wc.worker_id = u.id AND wc.category_id = ${categoryId}
-                    ) THEN 0
-                    ELSE 1
-                END AS category_rank
+                ) AS active_count
             FROM worker_thanas wt
+            JOIN worker_categories wc ON wc.worker_id = wt.worker_id AND wc.category_id = ${categoryId}
             JOIN users u ON u.id = wt.worker_id AND u.role = 'worker' AND u.is_removed = false
             WHERE LOWER(wt.city_corporation) = LOWER(${cityCorporation})
               AND LOWER(wt.thana) = LOWER(${thana})
-            ORDER BY active_count ASC, category_rank ASC, u.id ASC
+            ORDER BY active_count ASC, u.id ASC
             LIMIT 1
         `;
         if (rows[0]) return rows[0];
     }
 
-    // 2. Fallback: match by area_id if report has area_id
-    if (areaId) {
+    // 2. Fallback: match BOTH area_id AND category when thana is not set
+    if (areaId && categoryId) {
         const rows = await sql`
             SELECT
                 u.id,
@@ -48,18 +42,12 @@ async function findWorkerByLocation(sql, { areaId = null, cityCorporation = null
                     FROM assignments a
                     WHERE a.worker_id = u.id
                       AND a.status IN ('assigned', 'in_progress')
-                ) AS active_count,
-                CASE
-                    WHEN EXISTS (
-                        SELECT 1 FROM worker_categories wc
-                        WHERE wc.worker_id = u.id AND wc.category_id = ${categoryId}
-                    ) THEN 0
-                    ELSE 1
-                END AS category_rank
+                ) AS active_count
             FROM worker_areas wa
+            JOIN worker_categories wc ON wc.worker_id = wa.worker_id AND wc.category_id = ${categoryId}
             JOIN users u ON u.id = wa.worker_id AND u.role = 'worker' AND u.is_removed = false
             WHERE wa.area_id = ${areaId}
-            ORDER BY active_count ASC, category_rank ASC, u.id ASC
+            ORDER BY active_count ASC, u.id ASC
             LIMIT 1
         `;
         if (rows[0]) return rows[0];
@@ -100,7 +88,7 @@ export async function processDueAutoAssignments(sql) {
                 await notifyAdmins(sql, {
                     reportId: report.id,
                     title: "Manual Assignment Needed",
-                    message: `No worker matches ${areaLabel} for report "${report.title}". Please assign a worker manually.`,
+                    message: `No worker matches ${areaLabel} and category for report "${report.title}". Please assign a worker manually.`,
                     type: "manual_assignment_needed",
                 });
             }

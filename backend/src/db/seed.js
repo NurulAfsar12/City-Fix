@@ -66,6 +66,21 @@ const categoryWorkers = [
     },
 ];
 
+const dhakaThanas = [
+    { corp: "Dhaka North City Corporation", areaSlug: "dhaka-north-city-corporation", thanas: [
+        "Uttara East", "Uttara West", "Turag", "Airport", "Dakshinkhan", "Uttarkhan",
+        "Khilkhet", "Bhatara", "Badda", "Gulshan", "Banani", "Tejgaon", "Tejgaon Industrial",
+        "Sher-e-Bangla Nagar", "Mohammadpur", "Adabor", "Pallabi", "Mirpur", "Kafrul",
+        "Shah Ali", "Darus Salam", "Cantonment", "Rampura",
+    ] },
+    { corp: "Dhaka South City Corporation", areaSlug: "dhaka-south-city-corporation", thanas: [
+        "Kotwali", "Sutrapur", "Wari", "Gandaria", "Bangshal", "Chawkbazar", "Lalbagh",
+        "Hazaribagh", "Dhanmondi", "New Market", "Shahbagh", "Ramna", "Paltan", "Motijheel",
+        "Sabujbagh", "Khilgaon", "Mugda", "Jatrabari", "Kadamtali", "Shyampur", "Demra",
+        "Kamrangirchar",
+    ] },
+];
+
 const categories = [
     {
         name: "Road & Potholes",
@@ -117,8 +132,8 @@ const categories = [
     },
 ];
 
-async function upsertUser(name, email, phone, password, role) {
-    const hashed = await bcrypt.hash(password, 12);
+async function upsertUser(name, email, phone, passwordOrHash, role, isPreHashed = false) {
+    const hashed = isPreHashed ? passwordOrHash : await bcrypt.hash(passwordOrHash, 12);
 
     const rows = await sql`
         INSERT INTO users (name, email, phone, password, role)
@@ -233,8 +248,101 @@ for (const worker of categoryWorkers) {
 // Keep the general Demo Worker as a fallback only, not a category/area specialist.
 await sql`DELETE FROM worker_categories WHERE worker_id = ${demoWorker.id}`;
 await sql`DELETE FROM worker_areas WHERE worker_id = ${demoWorker.id}`;
+await sql`DELETE FROM worker_thanas WHERE worker_id = ${demoWorker.id}`;
 console.log(`  -> ${categoryWorkers.length} category workers ready.`);
-console.log("  -> Demo Worker kept as a general fallback (no categories or areas).");
+
+console.log("Seeding one dedicated worker per category for every thana/area...");
+const sharedWorkerHash = await bcrypt.hash("worker123", 12);
+
+// Clean up any prior combined <thana>.worker@cityfix.test demo accounts
+const combinedEmails = [];
+for (const group of dhakaThanas) {
+    for (const thana of group.thanas) {
+        const slug = thana.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+        combinedEmails.push(`${slug}.worker@cityfix.test`);
+    }
+}
+if (combinedEmails.length > 0) {
+    await sql`DELETE FROM users WHERE role = 'worker' AND email = ANY(${combinedEmails}::text[])`;
+}
+
+const areaRows = await sql`SELECT id, slug FROM areas WHERE is_active = true`;
+const areaBySlug = new Map(areaRows.map((a) => [a.slug, a.id]));
+const catRows = await sql`SELECT id, slug, name FROM categories WHERE is_active = true`;
+const catBySlug = new Map(catRows.map((c) => [c.slug, c]));
+
+const names = [];
+const emails = [];
+const passwords = [];
+const meta = [];
+
+for (const group of dhakaThanas) {
+    const areaId = areaBySlug.get(group.areaSlug);
+    for (const thana of group.thanas) {
+        const thanaSlug = thana.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+        for (const cat of categories) {
+            const catRow = catBySlug.get(cat.slug);
+            if (!areaId || !catRow) continue;
+
+            const email = `${thanaSlug}.${cat.slug}.worker@cityfix.test`;
+            names.push(`${thana} - ${cat.name} Worker`);
+            emails.push(email);
+            passwords.push(sharedWorkerHash);
+            meta.push({ email, areaId, corp: group.corp, thana, categoryId: catRow.id });
+        }
+    }
+}
+
+const upsertedWorkers = await sql`
+    INSERT INTO users (name, email, password, role)
+    SELECT u.name, u.email, u.password, 'worker'
+    FROM unnest(${names}::text[], ${emails}::text[], ${passwords}::text[]) AS u(name, email, password)
+    ON CONFLICT (email) DO UPDATE
+        SET name = EXCLUDED.name,
+            password = EXCLUDED.password,
+            role = 'worker',
+            is_removed = false,
+            updated_at = NOW()
+    RETURNING id, email
+`;
+
+const workerIdByEmail = new Map(upsertedWorkers.map((w) => [w.email, w.id]));
+const wIds = [];
+const aIds = [];
+const cIds = [];
+const corps = [];
+const thanasList = [];
+
+for (const m of meta) {
+    const wid = workerIdByEmail.get(m.email);
+    if (!wid) continue;
+    wIds.push(wid);
+    aIds.push(m.areaId);
+    cIds.push(m.categoryId);
+    corps.push(m.corp);
+    thanasList.push(m.thana);
+}
+
+await sql`
+    INSERT INTO worker_areas (worker_id, area_id)
+    SELECT * FROM unnest(${wIds}::int[], ${aIds}::int[])
+    ON CONFLICT (worker_id, area_id) DO NOTHING
+`;
+
+await sql`
+    INSERT INTO worker_thanas (worker_id, city_corporation, thana)
+    SELECT * FROM unnest(${wIds}::int[], ${corps}::text[], ${thanasList}::text[])
+    ON CONFLICT (worker_id, city_corporation, thana) DO NOTHING
+`;
+
+await sql`
+    INSERT INTO worker_categories (worker_id, category_id)
+    SELECT * FROM unnest(${wIds}::int[], ${cIds}::int[])
+    ON CONFLICT (worker_id, category_id) DO NOTHING
+`;
+
+console.log(`  -> ${wIds.length} dedicated (thana x category) workers ready (password: worker123).`);
+console.log("  -> Demo Worker kept as a general fallback (no categories, areas, or thanas).");
 
 console.log("Seed complete.");
 process.exit(0);

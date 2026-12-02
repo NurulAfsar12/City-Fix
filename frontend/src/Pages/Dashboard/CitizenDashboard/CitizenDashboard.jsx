@@ -1,17 +1,9 @@
 import React, { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router";
-import { FaChartPie, FaList, FaPlusCircle, FaUser, FaSignOutAlt, FaBars } from "react-icons/fa";
-import useAuth from "../../../Hooks/useAuth";
+import { NavLink, Outlet } from "react-router";
+import { FaChartPie, FaList, FaPlusCircle, FaUser, FaBars } from "react-icons/fa";
 
 const CitizenDashboard = () => {
-  const { logOut } = useAuth();
-  const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-
-  const handleLogOut = () => {
-    logOut();
-    navigate("/login");
-  };
 
   const navLinks = [
     { path: "", icon: <FaChartPie />, label: "Overview", end: true },
@@ -82,18 +74,6 @@ const CitizenDashboard = () => {
               </NavLink>
             </li>
           ))}
-
-          <div className="divider my-4"></div>
-
-          <li>
-            <button
-              onClick={handleLogOut}
-              className="flex items-center gap-3 px-4 py-3 text-error hover:bg-error hover:text-white rounded-xl transition-all"
-            >
-              <FaSignOutAlt />
-              <span className="font-medium">Logout</span>
-            </button>
-          </li>
         </ul>
       </div>
     </div>

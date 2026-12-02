@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect } from "react";
+import React, { useContext, useState, useEffect, useRef } from "react";
 import { NavLink, useNavigate } from "react-router";
 import Logo from "../Logo/Logo";
 import { FaSun, FaMoon } from "react-icons/fa";
@@ -11,6 +11,7 @@ const Navbar = () => {
   const [role] = useRole();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const profileDropdownRef = useRef(null);
   const navigate = useNavigate();
   const [theme, setTheme] = useState(
     localStorage.getItem("theme") ? localStorage.getItem("theme") : "light"
@@ -21,6 +22,28 @@ const Navbar = () => {
     const localTheme = localStorage.getItem("theme");
     document.querySelector("html").setAttribute("data-theme", localTheme);
   }, [theme]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        profileDropdownRef.current &&
+        !profileDropdownRef.current.contains(event.target)
+      ) {
+        setDropdownOpen(false);
+      }
+    };
+    const handleEscape = (event) => {
+      if (event.key === "Escape") {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
 
   const handleToggle = (e) => {
     if (e.target.checked) {
@@ -188,24 +211,26 @@ const Navbar = () => {
         ) : (
           <div className="flex items-center gap-3">
             <NotificationBell />
-            <div className="relative">
-              <div
+            <div className="relative" ref={profileDropdownRef}>
+              <button
+                type="button"
+                aria-label="Profile menu"
                 className="avatar placeholder cursor-pointer"
-                onClick={() => setDropdownOpen(!dropdownOpen)}
+                onClick={() => setDropdownOpen((prev) => !prev)}
               >
-                <div className="bg-neutral text-neutral-content rounded-full w-10 border-2 border-primary">
-                  <span className="text-xl font-bold">
+                <div className="bg-neutral text-neutral-content rounded-full w-10 h-10 border-2 border-primary flex items-center justify-center">
+                  <span className="text-xl font-bold leading-none">
                     {(user.name || "U").charAt(0).toUpperCase()}
                   </span>
                 </div>
-              </div>
+              </button>
               {dropdownOpen && (
                 <div className="absolute right-0 mt-2 w-52 bg-base-100 shadow-lg rounded-lg border border-base-200 z-50">
                   <div className="px-4 py-2 border-b border-base-200">
                     <p className="font-semibold text-base-content capitalize">
                       {user.name}
                     </p>
-                    <p className="text-sm text-base-content/60">{user.email}</p>
+                    <p className="text-sm text-base-content/60 truncate">{user.email}</p>
                   </div>
                   <ul className="flex flex-col">
                     <li>
@@ -218,8 +243,21 @@ const Navbar = () => {
                       </NavLink>
                     </li>
                     <li>
+                      <NavLink
+                        to={`${dashboardPath}/profile`}
+                        className="block px-4 py-2 hover:bg-base-200 text-base-content"
+                        onClick={() => setDropdownOpen(false)}
+                      >
+                        Profile
+                      </NavLink>
+                    </li>
+                    <li>
                       <button
-                        onClick={handleLogout}
+                        type="button"
+                        onClick={() => {
+                          setDropdownOpen(false);
+                          handleLogout();
+                        }}
                         className="w-full text-left px-4 py-2 hover:bg-base-200 text-base-content"
                       >
                         Logout
