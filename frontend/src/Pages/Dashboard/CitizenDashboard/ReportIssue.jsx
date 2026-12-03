@@ -1,10 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import Swal from "sweetalert2";
 import useAxiosSecure from "../../../Hooks/useAxiosSecure";
-import { FaUpload } from "react-icons/fa";
+import { FaUpload, FaTimes } from "react-icons/fa";
 import { DHAKA_LOCATIONS } from "../../../data/dhakaLocations";
 
 const ReportIssue = () => {
@@ -17,6 +17,19 @@ const ReportIssue = () => {
   const selectedCityCorporation = watch("city_corporation");
   const selectedThana = watch("thana");
   const selectedWard = watch("ward");
+  const selectedImage = watch("image");
+  const imageFile = selectedImage?.[0] || null;
+  const [previewUrl, setPreviewUrl] = useState(null);
+
+  useEffect(() => {
+    if (!imageFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(imageFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
 
   // Fetch categories for the dropdown
   const { data: categoriesData } = useQuery({
@@ -49,6 +62,15 @@ const ReportIssue = () => {
   const wards = selectedThanaObj?.wards || [];
 
   const onSubmit = async (data) => {
+    if (!data.image?.[0]) {
+      Swal.fire({
+        icon: "warning",
+        title: "Photo Required",
+        text: "Please upload a photo of the issue before submitting.",
+      });
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -236,10 +258,10 @@ const ReportIssue = () => {
 
             <div>
               <label className="block text-xs font-medium text-base-content/60 mb-1">
-                Address / Landmark (optional detail)
+                Address / Landmark
               </label>
               <input
-                {...register("address")}
+                {...register("address", { required: true })}
                 placeholder="e.g. House 12, Road 5, near market"
                 className="input input-bordered w-full input-sm"
               />
@@ -262,12 +284,14 @@ const ReportIssue = () => {
           {/* Image Upload */}
           <div>
             <label className="block text-sm font-medium text-base-content/70 mb-1">
-              Photo (optional)
+              Photo
             </label>
             <label className="flex items-center gap-3 border-2 border-dashed border-base-300 rounded-xl px-4 py-6 cursor-pointer hover:border-primary transition-colors">
-              <FaUpload className="text-primary" />
-              <span className="text-base-content/60 text-sm">
-                Click to upload a photo of the issue (jpg, png — max 5MB)
+              <FaUpload className="text-primary shrink-0" />
+              <span className="text-base-content/60 text-sm truncate">
+                {imageFile
+                  ? `${imageFile.name} (${(imageFile.size / 1024 / 1024).toFixed(2)} MB)`
+                  : "Click to upload a photo of the issue (jpg, png — max 5MB)"}
               </span>
               <input
                 {...register("image")}
@@ -276,6 +300,24 @@ const ReportIssue = () => {
                 className="hidden"
               />
             </label>
+
+            {previewUrl && (
+              <div className="mt-3 relative inline-block">
+                <img
+                  src={previewUrl}
+                  alt="Selected issue preview"
+                  className="max-h-48 rounded-xl border border-base-300 object-cover shadow-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setValue("image", null)}
+                  className="btn btn-circle btn-xs btn-error text-white absolute -top-2 -right-2"
+                  title="Remove photo"
+                >
+                  <FaTimes />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Submit */}

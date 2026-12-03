@@ -2,14 +2,18 @@ import React, { useContext, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { motion } from "framer-motion";
-import { FaRocket } from "react-icons/fa";
+import { FaRocket, FaEye, FaEyeSlash } from "react-icons/fa";
 import Swal from "sweetalert2";
 import { AuthContext } from "../../Context/AuthContext";
 
 export default function RegistrationForm() {
-  const { register, handleSubmit } = useForm();
+  const { register, handleSubmit, watch } = useForm();
   const { registerUser } = useContext(AuthContext);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const passwordValue = watch("password", "");
+  const confirmPasswordValue = watch("confirmPassword", "");
 
   const navigate = useNavigate();
 
@@ -39,7 +43,7 @@ export default function RegistrationForm() {
       await registerUser({
         name: `${data.firstName} ${data.secondName}`.trim(),
         email: data.email,
-        phone: data.phone || null,
+        phone: data.phone.trim(),
         password: data.password,
         password_confirmation: data.confirmPassword,
       });
@@ -117,10 +121,10 @@ export default function RegistrationForm() {
 
             <div>
               <label className="block text-sm font-medium text-base-content/70 mb-1">
-                Phone (optional)
+                Phone
               </label>
               <input
-                {...register("phone")}
+                {...register("phone", { required: true })}
                 type="tel"
                 className="w-full border-b border-base-300 focus:border-primary outline-none py-1 bg-transparent"
               />
@@ -130,22 +134,46 @@ export default function RegistrationForm() {
               <label className="block text-sm font-medium text-base-content/70 mb-1">
                 Password
               </label>
-              <input
-                {...register("password", { required: true })}
-                type="password"
-                className="w-full border-b border-base-300 focus:border-primary outline-none py-1 bg-transparent"
-              />
+              <div className="flex items-center border-b border-base-300 focus-within:border-primary">
+                <input
+                  {...register("password", { required: true })}
+                  type={showPassword ? "text" : "password"}
+                  className="w-full outline-none py-1 bg-transparent"
+                />
+                {passwordValue && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="text-base-content/50 hover:text-base-content px-1 cursor-pointer"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <FaEyeSlash /> : <FaEye />}
+                  </button>
+                )}
+              </div>
             </div>
 
             <div>
               <label className="block text-sm font-medium text-base-content/70 mb-1">
                 Confirm Password
               </label>
-              <input
-                {...register("confirmPassword", { required: true })}
-                type="password"
-                className="w-full border-b border-base-300 focus:border-primary outline-none py-1 bg-transparent"
-              />
+              <div className="flex items-center border-b border-base-300 focus-within:border-primary">
+                <input
+                  {...register("confirmPassword", { required: true })}
+                  type={showConfirmPassword ? "text" : "password"}
+                  className="w-full outline-none py-1 bg-transparent"
+                />
+                {confirmPasswordValue && (
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword((prev) => !prev)}
+                    className="text-base-content/50 hover:text-base-content px-1 cursor-pointer"
+                    aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                  >
+                    {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Register Button */}

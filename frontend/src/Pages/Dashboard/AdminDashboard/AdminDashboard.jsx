@@ -1,6 +1,6 @@
 import React from "react";
 import { NavLink, Outlet } from "react-router";
-import { FaHome, FaUsers, FaUserShield, FaClipboardList, FaBars, FaUser } from "react-icons/fa";
+import { FaHome, FaUsers, FaUserShield, FaClipboardList, FaBars } from "react-icons/fa";
 import useAuth from "../../../Hooks/useAuth";
 
 const AdminDashboard = () => {
@@ -25,13 +25,15 @@ const AdminDashboard = () => {
           {/* Sidebar content here */}
           <div className="mb-6 flex flex-col items-center">
             <div className="avatar placeholder mb-2">
-              <div className="bg-neutral text-neutral-content rounded-full w-16">
-                <span className="text-xl font-bold">
+              <div className="bg-primary text-white rounded-full w-16 h-16 flex items-center justify-center">
+                <span className="text-xl font-bold leading-none">
                   {(user?.name || "A").charAt(0).toUpperCase()}
                 </span>
               </div>
             </div>
-            <h2 className="text-xl font-bold">Admin Dashboard</h2>
+            <h2 className="text-xl font-bold">
+              {user?.is_chief_admin ? "Chief Admin" : "Admin Dashboard"}
+            </h2>
             <p className="text-sm opacity-70">Welcome, {user?.name}</p>
           </div>
 
@@ -58,18 +60,6 @@ const AdminDashboard = () => {
           <li>
             <NavLink to="/dashboard/admin/all-issues">
               <FaClipboardList /> All Issues
-            </NavLink>
-          </li>
-          <li>
-            <NavLink to="/dashboard/admin/profile">
-              <FaUser /> My Profile
-            </NavLink>
-          </li>
-
-          <div className="divider"></div>
-          <li>
-            <NavLink to="/">
-              <FaHome /> Home
             </NavLink>
           </li>
         </ul>

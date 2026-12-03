@@ -5,8 +5,10 @@ CREATE TABLE IF NOT EXISTS users (
     name VARCHAR(100) NOT NULL,
     email VARCHAR(150) NOT NULL UNIQUE,
     phone VARCHAR(20),
+    secondary_phone VARCHAR(20),
     password TEXT NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'citizen' CHECK (role IN ('citizen', 'admin', 'worker')),
+    is_chief_admin BOOLEAN NOT NULL DEFAULT FALSE,
     profile_image VARCHAR(255),
     is_removed BOOLEAN NOT NULL DEFAULT FALSE,
     removed_at TIMESTAMPTZ,
@@ -46,6 +48,8 @@ CREATE TABLE IF NOT EXISTS reports (
     description TEXT NOT NULL,
     location VARCHAR(500) NOT NULL,
     image VARCHAR(255),
+    image_hash VARCHAR(64),
+    resolution_image VARCHAR(255),
     status VARCHAR(30) NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'in_review', 'assigned', 'in_progress', 'resolved', 'rejected')),
     priority VARCHAR(20) NOT NULL DEFAULT 'medium'
@@ -133,8 +137,13 @@ ALTER TABLE reports ADD COLUMN IF NOT EXISTS assigned_worker_id INTEGER REFERENC
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS auto_assign_at TIMESTAMPTZ;
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS assigned_at TIMESTAMPTZ;
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS resolution_image VARCHAR(255);
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS image_hash VARCHAR(64);
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS secondary_phone VARCHAR(20);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_chief_admin BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_removed BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE users SET is_chief_admin = TRUE WHERE email = 'admin@cityfix.test' AND role = 'admin';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS removed_at TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS worker_thanas (
@@ -152,6 +161,7 @@ CREATE INDEX IF NOT EXISTS idx_reports_category_id ON reports (category_id);
 CREATE INDEX IF NOT EXISTS idx_reports_area_id ON reports (area_id);
 CREATE INDEX IF NOT EXISTS idx_reports_status ON reports (status);
 CREATE INDEX IF NOT EXISTS idx_reports_auto_assign_at ON reports (status, auto_assign_at);
+CREATE INDEX IF NOT EXISTS idx_reports_image_hash ON reports (image_hash);
 CREATE INDEX IF NOT EXISTS idx_assignments_worker_id ON assignments (worker_id);
 CREATE INDEX IF NOT EXISTS idx_assignments_report_id ON assignments (report_id);
 CREATE INDEX IF NOT EXISTS idx_worker_categories_worker_id ON worker_categories (worker_id);

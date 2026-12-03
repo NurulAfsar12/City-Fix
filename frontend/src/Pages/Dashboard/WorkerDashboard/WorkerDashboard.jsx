@@ -1,6 +1,6 @@
 import React from "react";
 import { NavLink, Outlet } from "react-router";
-import { FaHome, FaTasks, FaUser, FaBars } from "react-icons/fa";
+import { FaHome, FaTasks, FaBars } from "react-icons/fa";
 import useAuth from "../../../Hooks/useAuth";
 
 const WorkerDashboard = () => {
@@ -43,18 +43,6 @@ const WorkerDashboard = () => {
           <li>
             <NavLink to="/dashboard/worker/assigned-issues">
               <FaTasks /> Assigned Issues
-            </NavLink>
-          </li>
-          <li>
-            <NavLink to="/dashboard/worker/profile">
-              <FaUser /> Profile
-            </NavLink>
-          </li>
-
-          <div className="divider"></div>
-          <li>
-            <NavLink to="/">
-              <FaHome /> Home
             </NavLink>
           </li>
         </ul>

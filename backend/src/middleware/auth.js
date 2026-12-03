@@ -27,7 +27,7 @@ export async function requireAuth(req, res, next) {
     let rows;
     try {
         rows = await sql`
-            SELECT id, name, email, phone, role, profile_image, is_removed, created_at, updated_at
+            SELECT id, name, email, phone, secondary_phone, role, is_chief_admin, profile_image, is_removed, created_at, updated_at
             FROM users
             WHERE id = ${payload.sub}
             LIMIT 1

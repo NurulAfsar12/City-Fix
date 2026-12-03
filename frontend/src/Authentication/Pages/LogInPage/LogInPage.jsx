@@ -1,16 +1,18 @@
 import React, { useContext, useState } from "react";
 import { useForm } from "react-hook-form";
 import { motion } from "framer-motion";
-import { FaLock, FaUserAstronaut } from "react-icons/fa";
+import { FaLock, FaUserAstronaut, FaEye, FaEyeSlash } from "react-icons/fa";
 import Swal from "sweetalert2";
 import { AuthContext } from "../../Context/AuthContext";
 import { useNavigate } from "react-router";
 import { dashboardPath } from "../../../Utils/constants";
 
 export default function LogInPage() {
-  const { register, handleSubmit } = useForm();
+  const { register, handleSubmit, watch } = useForm();
   const { signInUser } = useContext(AuthContext);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const passwordValue = watch("password", "");
   const navigate = useNavigate();
 
   // Email/Password Login
@@ -80,11 +82,21 @@ export default function LogInPage() {
               <div className="flex items-center gap-3 border-b border-base-300 py-1 focus-within:border-primary">
                 <FaLock className="text-base-content/50" />
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   {...register("password", { required: true })}
                   placeholder="Enter password"
                   className="w-full outline-none bg-transparent"
                 />
+                {passwordValue && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="text-base-content/50 hover:text-base-content cursor-pointer"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <FaEyeSlash /> : <FaEye />}
+                  </button>
+                )}
               </div>
             </div>
 

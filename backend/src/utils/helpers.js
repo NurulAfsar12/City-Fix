@@ -8,7 +8,9 @@ export function publicUser(row) {
         name: row.name,
         email: row.email,
         phone: row.phone,
+        secondary_phone: row.secondary_phone ?? null,
         role: row.role,
+        is_chief_admin: Boolean(row.is_chief_admin),
         profile_image: row.profile_image ?? null,
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -57,8 +59,14 @@ export async function getReportWithRelations(sql, reportId) {
         LEFT JOIN categories c ON c.id = r.category_id
         LEFT JOIN areas ar ON ar.id = r.area_id
         LEFT JOIN users u ON u.id = r.user_id
-        LEFT JOIN assignments a ON a.report_id = r.id AND a.status IN ('assigned', 'in_progress')
-        LEFT JOIN users w ON w.id = a.worker_id
+        LEFT JOIN LATERAL (
+            SELECT id, status, worker_id
+            FROM assignments
+            WHERE report_id = r.id AND status <> 'cancelled'
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+        ) a ON true
+        LEFT JOIN users w ON w.id = COALESCE(a.worker_id, r.assigned_worker_id)
         WHERE r.id = ${reportId}
         LIMIT 1
     `;

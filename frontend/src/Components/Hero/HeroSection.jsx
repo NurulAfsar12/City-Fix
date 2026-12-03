@@ -3,8 +3,12 @@ import { motion } from "framer-motion";
 import { Link } from "react-router";
 import { FiArrowUpRight, FiPlay } from "react-icons/fi";
 import heroImage from "../../assets/hero-city.png";
+import useAuth from "../../Hooks/useAuth";
+import { dashboardPath } from "../../Utils/constants";
 
 const HeroSection = () => {
+  const { user } = useAuth();
+  const isStaff = user?.role === "admin" || user?.role === "worker";
   const floatingShapes = [
     { size: "w-20 h-20", color: "bg-primary/20", x: "10%", y: "15%", delay: 0 },
     { size: "w-14 h-14", color: "bg-secondary/20", x: "85%", y: "20%", delay: 0.3 },
@@ -73,21 +77,25 @@ const HeroSection = () => {
             transition={{ delay: 0.4, duration: 0.8 }}
           >
             <Link
-              to="/dashboard/citizen/report-issue"
+              to={isStaff ? dashboardPath[user.role] : "/dashboard/citizen/report-issue"}
               className="group inline-flex items-center gap-2 bg-primary text-base-100 font-semibold px-7 py-3.5 rounded-full hover:bg-primary/90 transition-all shadow-lg shadow-primary/30"
             >
-              Report Issue
+              {isStaff ? "Dashboard" : "Report Issue"}
               <span className="w-7 h-7 rounded-full bg-base-100 text-primary flex items-center justify-center group-hover:rotate-45 transition-transform">
                 <FiArrowUpRight />
               </span>
             </Link>
 
             <Link
-              to="/all-issues"
+              to={
+                user?.role === "worker"
+                  ? "/dashboard/worker/assigned-issues"
+                  : "/all-issues"
+              }
               className="group inline-flex items-center gap-2 border-2 border-base-content/20 text-base-content font-semibold px-7 py-3.5 rounded-full hover:bg-base-content/5 transition-all"
             >
               <FiPlay className="text-sm" />
-              View All Issues
+              {user?.role === "worker" ? "Assigned Issues" : "View All Issues"}
             </Link>
           </motion.div>
         </div>

@@ -1,9 +1,9 @@
 import { Router } from "express";
 
-import { register, login, logout, user } from "../controllers/authController.js";
-import { index as categoriesIndex } from "../controllers/categoryController.js";
+import { register, login, logout, user, updateProfile, profileImageUpload } from "../controllers/authController.js";
+import { index as categoriesIndex, store as categoriesStore } from "../controllers/categoryController.js";
 import { index as areasIndex } from "../controllers/areaController.js";
-import { index as usersIndex, show as usersShow, remove as usersRemove } from "../controllers/userController.js";
+import { index as usersIndex, show as usersShow, remove as usersRemove, createAdmin as usersCreateAdmin } from "../controllers/userController.js";
 import {
     index as workersIndex,
     store as workersStore,
@@ -23,6 +23,7 @@ import {
     store as assignmentsStore,
     show as assignmentsShow,
     updateStatus as assignmentsUpdateStatus,
+    resolutionImageUpload,
 } from "../controllers/assignmentController.js";
 import {
     index as reportUpdatesIndex,
@@ -50,12 +51,15 @@ router.get("/public/stats", publicStats);
 router.get("/public/reports", publicReports);
 
 router.get("/user", auth(user));
+router.patch("/user/profile", auth(profileImageUpload.single("profile_image"), updateProfile));
 router.post("/logout", auth(logout));
 
 router.get("/categories", auth(categoriesIndex));
+router.post("/categories", auth(categoriesStore));
 router.get("/areas", auth(areasIndex));
 
 router.get("/users", auth(usersIndex));
+router.post("/users/admins", auth(usersCreateAdmin));
 router.get("/users/:id", auth(usersShow));
 router.patch("/users/:id/remove", auth(usersRemove));
 router.get("/workers", auth(workersIndex));
@@ -73,7 +77,7 @@ router.delete("/reports/:report", auth(reportsDestroy));
 router.get("/assignments", auth(assignmentsIndex));
 router.post("/assignments", auth(assignmentsStore));
 router.get("/assignments/:assignment", auth(assignmentsShow));
-router.patch("/assignments/:assignment/status", auth(assignmentsUpdateStatus));
+router.patch("/assignments/:assignment/status", auth(resolutionImageUpload.single("resolution_image"), assignmentsUpdateStatus));
 
 router.get("/reports/:report/updates", auth(reportUpdatesIndex));
 router.post("/reports/:report/updates", auth(reportUpdatesStore));

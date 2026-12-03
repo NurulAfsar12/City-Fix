@@ -218,7 +218,8 @@ for (const category of categories) {
 console.log(`  -> ${categories.length} categories ready.`);
 
 console.log("Seeding demo users...");
-await upsertUser("CityFix Admin", "admin@cityfix.test", null, "admin123", "admin");
+const chiefAdmin = await upsertUser("CityFix Admin", "admin@cityfix.test", null, "admin123", "admin");
+await sql`UPDATE users SET is_chief_admin = true WHERE id = ${chiefAdmin.id}`;
 const demoWorker = await upsertUser("Demo Worker", "worker@cityfix.test", null, "worker123", "worker");
 await upsertUser("Demo Citizen", "citizen@cityfix.test", null, "citizen123", "citizen");
 console.log("  -> admin@cityfix.test / admin123 (admin)");

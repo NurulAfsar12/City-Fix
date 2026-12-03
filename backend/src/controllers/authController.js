@@ -1,9 +1,39 @@
+import fs from "node:fs";
+import path from "node:path";
+import { randomBytes } from "node:crypto";
+import multer from "multer";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { sql } from "../config/db.js";
 import { publicUser, validationError } from "../utils/helpers.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const profileStorage = multer.diskStorage({
+    destination: (_req, _file, cb) => {
+        const dir = path.join(process.cwd(), "uploads", "profiles");
+        fs.mkdirSync(dir, { recursive: true });
+        cb(null, dir);
+    },
+    filename: (_req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        cb(null, `${Date.now()}-${randomBytes(6).toString("hex")}${ext}`);
+    },
+});
+
+const profileImageFilter = (_req, file, cb) => {
+    const allowed = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
+    if (!allowed.includes(path.extname(file.originalname).toLowerCase())) {
+        return cb(new Error("The profile image must be a file of type: jpg, jpeg, png, gif, webp."));
+    }
+    cb(null, true);
+};
+
+export const profileImageUpload = multer({
+    storage: profileStorage,
+    fileFilter: profileImageFilter,
+    limits: { fileSize: 5 * 1024 * 1024 },
+});
 
 function signToken(user) {
     return jwt.sign(
@@ -31,7 +61,11 @@ export async function register(req, res) {
         errors.push("A valid email address is required.");
     }
 
-    if (phone && (typeof phone !== "string" || phone.length > 20)) {
+    const cleanPhone = typeof phone === "string" ? phone.trim() : "";
+
+    if (!cleanPhone) {
+        errors.push("The phone field is required.");
+    } else if (cleanPhone.length > 20) {
         errors.push("The phone must not exceed 20 characters.");
     }
 
@@ -71,7 +105,7 @@ export async function register(req, res) {
 
     const rows = await sql`
         INSERT INTO users (name, email, phone, password, role)
-        VALUES (${name.trim()}, ${cleanEmail}, ${phone ?? null}, ${hashed}, 'citizen')
+        VALUES (${name.trim()}, ${cleanEmail}, ${cleanPhone}, ${hashed}, 'citizen')
         RETURNING id, name, email, phone, role, profile_image, created_at, updated_at
     `;
 
@@ -108,7 +142,7 @@ export async function login(req, res) {
     let rows;
     try {
         rows = await sql`
-            SELECT id, name, email, phone, role, profile_image, password, is_removed, created_at, updated_at
+            SELECT id, name, email, phone, secondary_phone, role, is_chief_admin, profile_image, password, is_removed, created_at, updated_at
             FROM users
             WHERE email = ${cleanEmail}
             LIMIT 1
@@ -164,5 +198,62 @@ export async function user(req, res) {
     return res.json({
         success: true,
         user: publicUser(req.user),
+    });
+}
+
+export async function updateProfile(req, res) {
+    const body = req.body ?? {};
+    const errors = [];
+
+    const hasName = "name" in body;
+    const cleanName = typeof body.name === "string" ? body.name.trim() : "";
+    if (hasName && (!cleanName || cleanName.length > 100)) {
+        errors.push("The name field must not be empty and must not exceed 100 characters.");
+    }
+
+    const hasPhone = "phone" in body;
+    const cleanPhone =
+        typeof body.phone === "string" && body.phone.trim() ? body.phone.trim() : null;
+    if (hasPhone && cleanPhone && cleanPhone.length > 20) {
+        errors.push("The phone must not exceed 20 characters.");
+    }
+
+    const hasSecondaryPhone = "secondary_phone" in body;
+    const cleanSecondaryPhone =
+        typeof body.secondary_phone === "string" && body.secondary_phone.trim()
+            ? body.secondary_phone.trim()
+            : null;
+    if (hasSecondaryPhone && cleanSecondaryPhone && cleanSecondaryPhone.length > 20) {
+        errors.push("The second phone number must not exceed 20 characters.");
+    }
+
+    if (errors.length > 0) {
+        return validationError(res, errors);
+    }
+
+    const nextName = hasName ? cleanName : req.user.name;
+    const nextPhone = hasPhone ? cleanPhone : req.user.phone;
+    const nextSecondaryPhone = hasSecondaryPhone
+        ? cleanSecondaryPhone
+        : req.user.secondary_phone ?? null;
+    const nextProfileImage = req.file
+        ? `/uploads/profiles/${req.file.filename}`
+        : req.user.profile_image ?? null;
+
+    const rows = await sql`
+        UPDATE users
+        SET name = ${nextName},
+            phone = ${nextPhone},
+            secondary_phone = ${nextSecondaryPhone},
+            profile_image = ${nextProfileImage},
+            updated_at = NOW()
+        WHERE id = ${req.user.id}
+        RETURNING id, name, email, phone, secondary_phone, role, is_chief_admin, profile_image, created_at, updated_at
+    `;
+
+    return res.json({
+        success: true,
+        message: "Profile updated successfully.",
+        user: publicUser(rows[0]),
     });
 }

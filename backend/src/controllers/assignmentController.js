@@ -1,3 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
+import { randomBytes } from "node:crypto";
+import multer from "multer";
 import { sql } from "../config/db.js";
 import {
     attachAssignmentRelations,
@@ -6,6 +10,32 @@ import {
     validationError,
 } from "../utils/helpers.js";
 import { createNotification, notifyAdmins } from "../utils/notifications.js";
+
+const resolutionStorage = multer.diskStorage({
+    destination: (_req, _file, cb) => {
+        const dir = path.join(process.cwd(), "uploads", "resolutions");
+        fs.mkdirSync(dir, { recursive: true });
+        cb(null, dir);
+    },
+    filename: (_req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        cb(null, `${Date.now()}-${randomBytes(6).toString("hex")}${ext}`);
+    },
+});
+
+const resolutionImageFilter = (_req, file, cb) => {
+    const allowed = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
+    if (!allowed.includes(path.extname(file.originalname).toLowerCase())) {
+        return cb(new Error("The resolution proof image must be a file of type: jpg, jpeg, png, gif, webp."));
+    }
+    cb(null, true);
+};
+
+export const resolutionImageUpload = multer({
+    storage: resolutionStorage,
+    fileFilter: resolutionImageFilter,
+    limits: { fileSize: 5 * 1024 * 1024 },
+});
 
 async function listAssignments(workerId = null) {
     const filterQuery = workerId ? sql`WHERE a.worker_id = ${workerId}` : sql``;
@@ -211,6 +241,14 @@ export async function updateStatus(req, res) {
         return validationError(res, ["The selected status is invalid."]);
     }
 
+    if (status === "completed" && req.user.role === "worker" && !req.file) {
+        return validationError(res, ["Please upload a resolution proof photo before completing."]);
+    }
+
+    const resolutionImagePath = req.file
+        ? `/uploads/resolutions/${req.file.filename}`
+        : null;
+
     const completedAt = status === "completed" ? new Date() : null;
 
     await sql`
@@ -231,6 +269,7 @@ export async function updateStatus(req, res) {
         await sql`
             UPDATE reports
             SET status = 'resolved',
+                resolution_image = COALESCE(${resolutionImagePath}, resolution_image),
                 completed_at = NOW(),
                 resolved_at = NOW(),
                 updated_at = NOW()

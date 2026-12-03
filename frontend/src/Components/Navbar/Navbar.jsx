@@ -1,10 +1,11 @@
 import React, { useContext, useState, useEffect, useRef } from "react";
-import { NavLink, useNavigate } from "react-router";
+import { NavLink, useLocation, useNavigate } from "react-router";
 import Logo from "../Logo/Logo";
-import { FaSun, FaMoon } from "react-icons/fa";
+import { FaSun, FaMoon, FaMapMarkerAlt } from "react-icons/fa";
 import { AuthContext } from "../../Authentication/Context/AuthContext";
 import useRole from "../../Hooks/useRole";
 import NotificationBell from "./NotificationBell";
+import { APP_URL } from "../../Utils/constants";
 
 const Navbar = () => {
   const { user, logOut } = useContext(AuthContext);
@@ -12,6 +13,7 @@ const Navbar = () => {
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const profileDropdownRef = useRef(null);
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const [theme, setTheme] = useState(
     localStorage.getItem("theme") ? localStorage.getItem("theme") : "light"
@@ -60,12 +62,20 @@ const Navbar = () => {
       ? "/dashboard/worker"
       : "/dashboard/citizen";
 
-  const menuItems = [
-    { name: "Home", path: "/" },
-    { name: "All Issues", path: "/all-issues" },
-    { name: "Top Issues", path: "/top-issues" },
-    { name: "City Map", path: "/city-map" },
-  ];
+  const isCitizen = Boolean(user && (user.role === "citizen" || role === "citizen"));
+  const isAdmin = Boolean(user && (user.role === "admin" || role === "admin"));
+  const isWorker = Boolean(user && (user.role === "worker" || role === "worker"));
+  const isAuthPage = pathname === "/login" || pathname === "/register";
+
+  const menuItems =
+    isAuthPage || user
+      ? []
+      : [
+          { name: "Home", path: "/" },
+          { name: "All Issues", path: "/all-issues" },
+          { name: "Top Issues", path: "/top-issues" },
+          { name: "City Map", path: "/city-map" },
+        ];
 
   const handleLogout = async () => {
     await logOut();
@@ -171,12 +181,27 @@ const Navbar = () => {
         </div>
 
         {/* Logo */}
-        <NavLink
-          to="/"
-          className="btn btn-ghost normal-case text-xl font-bold flex items-center gap-2"
-        >
-          <Logo />
-        </NavLink>
+        <div className="flex items-center gap-2">
+          <NavLink
+            to="/"
+            className="btn btn-ghost normal-case text-xl font-bold flex items-center gap-2"
+          >
+            <Logo />
+          </NavLink>
+          {user && !isAuthPage && (
+            <NavLink
+              to="/city-map"
+              className={({ isActive }) =>
+                `hidden sm:inline-flex btn btn-ghost btn-sm font-semibold gap-1.5 ${
+                  isActive ? "text-primary" : "text-base-content/80"
+                }`
+              }
+            >
+              <FaMapMarkerAlt className="text-primary" />
+              City Map
+            </NavLink>
+          )}
+        </div>
       </div>
 
       {/* Navbar Center (Desktop Menu) */}
@@ -218,10 +243,18 @@ const Navbar = () => {
                 className="avatar placeholder cursor-pointer"
                 onClick={() => setDropdownOpen((prev) => !prev)}
               >
-                <div className="bg-neutral text-neutral-content rounded-full w-10 h-10 border-2 border-primary flex items-center justify-center">
-                  <span className="text-xl font-bold leading-none">
-                    {(user.name || "U").charAt(0).toUpperCase()}
-                  </span>
+                <div className="bg-neutral text-neutral-content rounded-full w-10 h-10 border-2 border-primary overflow-hidden flex items-center justify-center">
+                  {user.profile_image ? (
+                    <img
+                      src={`${APP_URL}${user.profile_image}`}
+                      alt={user.name || "Profile"}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-xl font-bold leading-none">
+                      {(user.name || "U").charAt(0).toUpperCase()}
+                    </span>
+                  )}
                 </div>
               </button>
               {dropdownOpen && (

@@ -3,10 +3,12 @@ import { useLocation, useNavigate, useParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Swal from "sweetalert2";
 import useAxiosSecure from "../../../Hooks/useAxiosSecure";
+import useAuth from "../../../Hooks/useAuth";
 
 const UserProfile = () => {
   const { id } = useParams();
   const axiosSecure = useAxiosSecure();
+  const { user: currentUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -65,16 +67,31 @@ const UserProfile = () => {
       <div className="bg-base-100 rounded-2xl shadow-md border border-base-200 p-8">
         <div className="flex items-center gap-4 mb-6">
           <div className="avatar placeholder">
-            <div className="bg-neutral text-neutral-content rounded-full w-16">
-              <span className="text-xl font-bold">{(u.name || "U").charAt(0).toUpperCase()}</span>
+            <div className="bg-primary text-white rounded-full w-16 h-16 flex items-center justify-center">
+              <span className="text-xl font-bold leading-none">{(u.name || "U").charAt(0).toUpperCase()}</span>
             </div>
           </div>
           <div>
             <h2 className="text-2xl font-extrabold">{u.name}</h2>
             <p className="text-base-content/60">{u.email}</p>
-            <div className="flex gap-2 mt-1">
-              <span className="badge badge-neutral uppercase">{u.role}</span>
-              {u.is_removed && <span className="badge badge-error text-white">Removed</span>}
+            <div className="flex flex-wrap gap-2 mt-1">
+              <span
+                className={`badge text-white uppercase whitespace-nowrap ${
+                  u.role === "admin"
+                    ? "badge-error"
+                    : u.role === "worker"
+                    ? "badge-info"
+                    : "badge-success"
+                }`}
+              >
+                {u.role}
+              </span>
+              {u.is_chief_admin && (
+                <span className="badge badge-warning text-neutral-900 font-semibold uppercase whitespace-nowrap">
+                  Chief Admin
+                </span>
+              )}
+              {u.is_removed && <span className="badge badge-error text-white whitespace-nowrap">Removed</span>}
             </div>
           </div>
         </div>
@@ -92,7 +109,7 @@ const UserProfile = () => {
           </>}
         </div>
 
-        {u.role !== "admin" && !u.is_removed && (
+        {!u.is_chief_admin && (u.role !== "admin" || currentUser?.is_chief_admin) && !u.is_removed && (
           <button className="btn btn-error text-white" onClick={handleRemove} disabled={removeMutation.isPending}>
             {removeMutation.isPending ? "Removing..." : `Remove ${u.role}`}
           </button>

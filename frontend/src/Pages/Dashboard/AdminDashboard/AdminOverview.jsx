@@ -89,7 +89,12 @@ const AdminOverview = () => {
                   <tr key={report.id}>
                     <td>
                       <div>
-                        <div className="font-bold line-clamp-1">{report.title}</div>
+                        <Link
+                          to={`/issue-details/${report.id}`}
+                          className="font-bold link link-primary line-clamp-1"
+                        >
+                          {report.title}
+                        </Link>
                         <div className="text-sm opacity-50 line-clamp-1">{report.location}</div>
                       </div>
                     </td>

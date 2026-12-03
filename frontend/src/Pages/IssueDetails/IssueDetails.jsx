@@ -84,6 +84,7 @@ const IssueDetails = () => {
     priority,
     location,
     image,
+    resolution_image: resolutionImage,
     created_at: createdAt,
     user: reporter,
     assignment,
@@ -173,6 +174,21 @@ const IssueDetails = () => {
             />
           </div>
 
+          {resolutionImage && (
+            <div className="bg-base-100 p-6 rounded-xl shadow-lg border border-success/30">
+              <h2 className="text-xl font-bold mb-3 text-success">
+                Proof of Completion
+              </h2>
+              <div className="rounded-xl overflow-hidden border border-base-200">
+                <img
+                  src={`${APP_URL}${resolutionImage}`}
+                  alt="Proof of completion"
+                  className="w-full max-h-96 object-cover"
+                />
+              </div>
+            </div>
+          )}
+
           <div className="bg-base-100 p-6 rounded-xl shadow-lg border border-base-200">
             <h2 className="text-2xl font-bold mb-4 text-base-content border-b pb-2">
               Description
@@ -212,35 +228,49 @@ const IssueDetails = () => {
             </div>
           </div>
 
-          {/* Assigned Worker Info */}
+          {/* Assigned / Resolved Staff Info */}
           <div className="bg-base-100 p-6 rounded-xl shadow-md border border-base-200">
             <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-base-content/80">
-              <FaUserTie className="text-secondary" /> Assigned Staff
+              <FaUserTie className={status === "resolved" ? "text-success" : "text-secondary"} />{" "}
+              {status === "resolved" ? "Resolved By" : "Assigned Staff"}
             </h3>
             {assignment?.worker ? (
               <div className="flex items-center gap-3">
                 <div className="avatar placeholder">
-                  <div className="bg-secondary text-secondary-content rounded-full w-12">
-                    <span className="text-xl font-bold">
+                  <div
+                    className={`${
+                      status === "resolved"
+                        ? "bg-success text-white"
+                        : "bg-secondary text-secondary-content"
+                    } rounded-full w-12 h-12 flex items-center justify-center`}
+                  >
+                    <span className="text-xl font-bold leading-none">
                       {assignment.worker.name.charAt(0).toUpperCase()}
                     </span>
                   </div>
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   {user?.role === "admin" ? (
-                    <Link to={`/dashboard/admin/users/${assignment.worker.id}`} className="font-semibold link link-primary">{assignment.worker.name}</Link>
+                    <Link to={`/dashboard/admin/users/${assignment.worker.id}`} className="font-semibold link link-primary break-words block">{assignment.worker.name}</Link>
                   ) : (
-                    <p className="font-semibold">{assignment.worker.name}</p>
+                    <p className="font-semibold break-words">{assignment.worker.name}</p>
                   )}
-                  <p className="text-sm text-base-content/60">Staff Member</p>
-                  <p className="text-xs text-base-content/40 mt-1 flex items-center gap-1">
-                    <FaEnvelope /> {assignment.worker.email}
+                  <p className="text-sm text-base-content/60">
+                    {status === "resolved" ? "Resolved Worker" : "Staff Member"}
+                  </p>
+                  <p className="text-xs text-base-content/40 mt-1 flex items-start gap-1.5 min-w-0">
+                    <FaEnvelope className="shrink-0 mt-0.5" />
+                    <span className="break-all">{assignment.worker.email}</span>
                   </p>
                 </div>
               </div>
             ) : (
               <div className="alert alert-warning text-sm">
-                <span>No staff assigned yet.</span>
+                <span>
+                  {status === "resolved"
+                    ? "Resolved by CityFIX team."
+                    : "No staff assigned yet."}
+                </span>
               </div>
             )}
           </div>

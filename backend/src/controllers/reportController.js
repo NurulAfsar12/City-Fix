@@ -1,5 +1,6 @@
+import fs from "node:fs";
 import path from "node:path";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import multer from "multer";
 import { sql } from "../config/db.js";
 import {
@@ -37,6 +38,16 @@ export const reportImageUpload = multer({
     limits: { fileSize: 5 * 1024 * 1024 },
 });
 
+function hashFile(filePath) {
+    return createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+}
+
+function removeUploadedFile(file) {
+    if (file?.path && fs.existsSync(file.path)) {
+        fs.unlinkSync(file.path);
+    }
+}
+
 async function listReports(userId = null) {
     const rows = userId
         ? await sql`
@@ -57,8 +68,14 @@ async function listReports(userId = null) {
             FROM reports r
             LEFT JOIN categories c ON c.id = r.category_id
             LEFT JOIN users u ON u.id = r.user_id
-            LEFT JOIN assignments a ON a.report_id = r.id AND a.status IN ('assigned', 'in_progress')
-            LEFT JOIN users w ON w.id = a.worker_id
+            LEFT JOIN LATERAL (
+                SELECT id, status, worker_id
+                FROM assignments
+                WHERE report_id = r.id AND status <> 'cancelled'
+                ORDER BY created_at DESC, id DESC
+                LIMIT 1
+            ) a ON true
+            LEFT JOIN users w ON w.id = COALESCE(a.worker_id, r.assigned_worker_id)
             WHERE r.user_id = ${userId}
             ORDER BY r.created_at DESC
         `
@@ -80,8 +97,14 @@ async function listReports(userId = null) {
             FROM reports r
             LEFT JOIN categories c ON c.id = r.category_id
             LEFT JOIN users u ON u.id = r.user_id
-            LEFT JOIN assignments a ON a.report_id = r.id AND a.status IN ('assigned', 'in_progress')
-            LEFT JOIN users w ON w.id = a.worker_id
+            LEFT JOIN LATERAL (
+                SELECT id, status, worker_id
+                FROM assignments
+                WHERE report_id = r.id AND status <> 'cancelled'
+                ORDER BY created_at DESC, id DESC
+                LIMIT 1
+            ) a ON true
+            LEFT JOIN users w ON w.id = COALESCE(a.worker_id, r.assigned_worker_id)
             ORDER BY r.created_at DESC
         `;
 
@@ -137,13 +160,13 @@ export async function store(req, res) {
         errors.push("The location field is required and must not exceed 500 characters.");
     }
 
-    if (errors.length > 0) {
-        return validationError(res, errors);
+    if (!req.file) {
+        errors.push("Please upload a photo of the issue.");
     }
 
-    let imagePath = null;
-    if (req.file) {
-        imagePath = `/uploads/reports/${req.file.filename}`;
+    if (errors.length > 0) {
+        removeUploadedFile(req.file);
+        return validationError(res, errors);
     }
 
     const priorityInput = typeof body.priority === "string" && body.priority.trim()
@@ -154,10 +177,50 @@ export async function store(req, res) {
         return validationError(res, ["The selected priority is invalid."]);
     }
 
+    const normalizedLocation = body.location.trim().replace(/\s+/g, " ");
+
+    const duplicate = await sql`
+        SELECT id FROM reports
+        WHERE category_id = ${categoryId}
+          AND LOWER(TRIM(COALESCE(city_corporation, ''))) = LOWER(${cityCorporation})
+          AND LOWER(TRIM(COALESCE(thana, ''))) = LOWER(${thana})
+          AND LOWER(TRIM(COALESCE(ward, ''))) = LOWER(${ward})
+          AND LOWER(REGEXP_REPLACE(TRIM(location), '[[:space:]]+', ' ', 'g')) = LOWER(${normalizedLocation})
+          AND status NOT IN ('resolved', 'rejected')
+        LIMIT 1
+    `;
+
+    if (duplicate.length > 0) {
+        removeUploadedFile(req.file);
+        return res.status(409).json({
+            success: false,
+            message: "Duplicate report: an active issue with the same category and exact location has already been reported.",
+        });
+    }
+
+    let imagePath = null;
+    let imageHash = null;
+    if (req.file) {
+        imageHash = hashFile(req.file.path);
+        const imageDuplicate = await sql`
+            SELECT id FROM reports
+            WHERE image_hash = ${imageHash}
+            LIMIT 1
+        `;
+        if (imageDuplicate.length > 0) {
+            removeUploadedFile(req.file);
+            return res.status(409).json({
+                success: false,
+                message: "Duplicate report: this image matches a previously submitted report.",
+            });
+        }
+        imagePath = `/uploads/reports/${req.file.filename}`;
+    }
+
     const autoAssignAt = new Date(Date.now() + getAutoAssignDelayMinutes() * 60 * 1000);
 
     const rows = await sql`
-        INSERT INTO reports (user_id, category_id, area_id, city_corporation, thana, ward, title, description, location, image, status, priority, auto_assign_at)
+        INSERT INTO reports (user_id, category_id, area_id, city_corporation, thana, ward, title, description, location, image, image_hash, status, priority, auto_assign_at)
         VALUES (
             ${req.user.id},
             ${categoryId},
@@ -169,6 +232,7 @@ export async function store(req, res) {
             ${body.description.trim()},
             ${body.location.trim()},
             ${imagePath},
+            ${imageHash},
             'pending',
             ${priorityInput ? normalizePriority(priorityInput) : "medium"},
             ${autoAssignAt}

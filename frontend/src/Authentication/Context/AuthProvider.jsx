@@ -83,12 +83,17 @@ const AuthProvider = ({ children }) => {
     return Promise.resolve();
   };
 
+  const updateUser = (nextUser) => {
+    setUser(nextUser);
+  };
+
   const authInfo = {
     registerUser,
     signInUser,
     user,
     loading,
     logOut,
+    updateUser,
   };
 
   return (

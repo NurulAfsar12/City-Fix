@@ -126,20 +126,28 @@ export async function store(req, res) {
         errors.push("A valid email address is required.");
     }
 
-    if (phone && phone.length > 20) {
+    if (!phone) {
+        errors.push("The phone field is required.");
+    } else if (phone.length > 20) {
         errors.push("The phone must not exceed 20 characters.");
     }
 
-    if (password.length < 8) {
-        errors.push("The password must be at least 8 characters.");
+    if (!password) {
+        errors.push("The password field is required.");
     }
 
-    if (
+    if (categoryIds.length === 0) {
+        errors.push("Please select at least one category.");
+    } else if (
         categoryIds.some(
             (id) => !Number.isInteger(id) || id <= 0
         )
     ) {
         errors.push("The selected categories are invalid.");
+    }
+
+    if (uniqueThanas.length === 0 && areaIds.length === 0) {
+        errors.push("Please select at least one thana/area.");
     }
 
     if (

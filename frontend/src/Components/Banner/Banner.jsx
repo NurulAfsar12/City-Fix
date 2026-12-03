@@ -3,6 +3,8 @@ import "react-responsive-carousel/lib/styles/carousel.min.css";
 import { Carousel } from "react-responsive-carousel";
 import { FiArrowUpRight, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import { Link } from "react-router";
+import useAuth from "../../Hooks/useAuth";
+import { dashboardPath } from "../../Utils/constants";
 
 import bannerImg1 from "../../assets/banner/banner1.jpg";
 import bannerImg2 from "../../assets/banner/banner2.jpg";
@@ -41,6 +43,8 @@ const tagGradients = {
 };
 
 const Banner = () => {
+  const { user } = useAuth();
+  const isStaff = user?.role === "admin" || user?.role === "worker";
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const pad = (n) => String(n + 1).padStart(2, "0");
@@ -160,18 +164,24 @@ const Banner = () => {
           absolute left-6 md:left-14 bottom-6 md:bottom-6
         "
       >
-        <Link to="/dashboard/citizen/report-issue">
+        <Link to={isStaff ? dashboardPath[user.role] : "/dashboard/citizen/report-issue"}>
           <button className="group flex items-center gap-2.5 bg-primary text-white font-semibold px-5 py-2.5 md:px-6 md:py-3 rounded-full hover:bg-primary-dark transition-all shadow-lg shadow-primary/30 cursor-pointer text-sm md:text-base">
-            Report Issue
+            {isStaff ? "Dashboard" : "Report Issue"}
             <span className="w-6 h-6 md:w-7 md:h-7 rounded-full bg-white text-primary flex items-center justify-center group-hover:rotate-45 transition-transform">
               <FiArrowUpRight size={14} />
             </span>
           </button>
         </Link>
 
-        <Link to="/all-issues">
+        <Link
+          to={
+            user?.role === "worker"
+              ? "/dashboard/worker/assigned-issues"
+              : "/all-issues"
+          }
+        >
           <button className="px-5 py-2.5 md:px-6 md:py-3 rounded-full border border-white/30 text-white font-medium hover:bg-white/10 transition-all backdrop-blur-sm cursor-pointer text-sm md:text-base">
-            View All Issues
+            {user?.role === "worker" ? "Assigned Issues" : "View All Issues"}
           </button>
         </Link>
       </div>

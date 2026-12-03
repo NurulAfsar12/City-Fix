@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { NavLink, Outlet } from "react-router";
-import { FaChartPie, FaList, FaPlusCircle, FaUser, FaBars } from "react-icons/fa";
+import { FaChartPie, FaList, FaPlusCircle, FaBars } from "react-icons/fa";
 
 const CitizenDashboard = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -9,7 +9,6 @@ const CitizenDashboard = () => {
     { path: "", icon: <FaChartPie />, label: "Overview", end: true },
     { path: "my-issues", icon: <FaList />, label: "My Issues" },
     { path: "report-issue", icon: <FaPlusCircle />, label: "Report Issue" },
-    { path: "profile", icon: <FaUser />, label: "Profile" },
   ];
 
   return (

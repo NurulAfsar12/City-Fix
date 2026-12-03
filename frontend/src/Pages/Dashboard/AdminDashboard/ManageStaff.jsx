@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import Swal from "sweetalert2";
+import { FaEye, FaEyeSlash, FaUserPlus } from "react-icons/fa";
 import useAxiosSecure from "../../../Hooks/useAxiosSecure";
 import { DHAKA_LOCATIONS } from "../../../data/dhakaLocations";
 
@@ -18,6 +19,8 @@ const ManageStaff = () => {
   const axiosSecure = useAxiosSecure();
   const queryClient = useQueryClient();
   const [form, setForm] = useState(emptyForm);
+  const [showAddWorker, setShowAddWorker] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["workers"],
@@ -44,6 +47,7 @@ const ManageStaff = () => {
     },
     onSuccess: () => {
       setForm(emptyForm);
+      setShowAddWorker(false);
       queryClient.invalidateQueries({ queryKey: ["workers"] });
       Swal.fire({
         position: "top-end",
@@ -96,6 +100,18 @@ const ManageStaff = () => {
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    if (!form.phone.trim()) {
+      Swal.fire({ icon: "warning", title: "Phone is required" });
+      return;
+    }
+    if (form.categories.length === 0) {
+      Swal.fire({ icon: "warning", title: "Select at least one category" });
+      return;
+    }
+    if (form.thanas.length === 0) {
+      Swal.fire({ icon: "warning", title: "Select at least one thana/area" });
+      return;
+    }
     createWorkerMutation.mutate();
   };
 
@@ -109,17 +125,24 @@ const ManageStaff = () => {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-extrabold">Manage Staff</h2>
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <h2 className="text-2xl font-extrabold">Manage Staff</h2>
+        <button
+          type="button"
+          onClick={() => setShowAddWorker((prev) => !prev)}
+          className="btn btn-primary btn-sm text-white gap-1"
+        >
+          <FaUserPlus /> {showAddWorker ? "Close" : "Add Worker"}
+        </button>
+      </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="bg-base-100 rounded-2xl shadow-md border border-base-200 p-6 space-y-4"
-      >
+      {showAddWorker && (
+        <form
+          onSubmit={handleSubmit}
+          className="bg-base-100 rounded-2xl shadow-md border border-base-200 p-6 space-y-4"
+        >
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-bold">Create Worker</h3>
-          <span className="text-xs text-base-content/50">
-            Password must be at least 8 characters
-          </span>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
@@ -147,8 +170,9 @@ const ManageStaff = () => {
           </label>
 
           <label className="form-control">
-            <span className="label-text mb-1">Phone (optional)</span>
+            <span className="label-text mb-1">Phone</span>
             <input
+              required
               type="tel"
               value={form.phone}
               onChange={(event) => setForm({ ...form, phone: event.target.value })}
@@ -159,15 +183,26 @@ const ManageStaff = () => {
 
           <label className="form-control">
             <span className="label-text mb-1">Password</span>
-            <input
-              required
-              type="password"
-              minLength={8}
-              value={form.password}
-              onChange={(event) => setForm({ ...form, password: event.target.value })}
-              className="input input-bordered w-full"
-              placeholder="At least 8 characters"
-            />
+            <div className="relative">
+              <input
+                required
+                type={showPassword ? "text" : "password"}
+                value={form.password}
+                onChange={(event) => setForm({ ...form, password: event.target.value })}
+                className="input input-bordered w-full pr-10"
+                placeholder="Enter password"
+              />
+              {form.password && (
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/50 hover:text-base-content cursor-pointer"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <FaEyeSlash /> : <FaEye />}
+                </button>
+              )}
+            </div>
           </label>
         </div>
 
@@ -189,7 +224,7 @@ const ManageStaff = () => {
             ))}
           </div>
           <p className="text-xs text-base-content/50 mt-2">
-            Leave empty for a general fallback worker. Category workers are preferred for auto-assignment.
+            Select at least one category for this worker.
           </p>
         </div>
 
@@ -239,7 +274,8 @@ const ManageStaff = () => {
         >
           {createWorkerMutation.isPending ? "Creating..." : "Create Worker"}
         </button>
-      </form>
+        </form>
+      )}
 
       {workers.length === 0 ? (
         <div className="bg-base-100 rounded-2xl p-12 text-center border border-base-200">
