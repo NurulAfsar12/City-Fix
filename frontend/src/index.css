@@ -97,3 +97,10 @@ input[type="password"]::-ms-reveal,
 input[type="password"]::-ms-clear {
   display: none;
 }
+
+/* Prevent badge text from wrapping onto 2 lines and overflowing fixed-height pills */
+.badge {
+  white-space: nowrap;
+  height: auto;
+  min-height: 1.25rem;
+}

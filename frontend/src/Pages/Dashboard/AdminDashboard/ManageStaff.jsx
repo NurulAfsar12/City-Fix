@@ -282,9 +282,9 @@ const ManageStaff = () => {
           <p className="text-base-content/50 italic">No staff members yet.</p>
         </div>
       ) : (
-        <div className="overflow-x-auto bg-base-100 rounded-2xl shadow-md border border-base-200">
+        <div className="overflow-auto max-h-[70vh] bg-base-100 rounded-2xl shadow-md border border-base-200">
           <table className="table">
-            <thead>
+            <thead className="sticky top-0 bg-base-100 z-10 shadow-xs">
               <tr>
                 <th>Staff Member</th>
                 <th>Email</th>
@@ -300,13 +300,13 @@ const ManageStaff = () => {
                   <td>
                     <div className="flex items-center gap-3">
                       <div className="avatar placeholder">
-                        <div className="bg-secondary text-secondary-content rounded-full w-10">
-                          <span className="font-bold">
+                        <div className="bg-secondary text-white rounded-full w-10 h-10 flex items-center justify-center">
+                          <span className="font-bold leading-none">
                             {(worker.name || "W").charAt(0).toUpperCase()}
                           </span>
                         </div>
                       </div>
-                      <Link to={`/dashboard/admin/users/${worker.id}`} className="font-bold link link-primary">{worker.name}</Link>
+                      <Link to={`/dashboard/admin/users/${worker.id}`} className="font-bold link link-primary whitespace-nowrap">{worker.name}</Link>
                     </div>
                   </td>
                   <td>{worker.email}</td>

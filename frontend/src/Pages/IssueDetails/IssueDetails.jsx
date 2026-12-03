@@ -211,17 +211,17 @@ const IssueDetails = () => {
             </h3>
             <div className="flex items-center gap-3">
               <div className="avatar placeholder">
-                <div className="bg-neutral text-neutral-content rounded-full w-12">
-                  <span className="text-xl font-bold">
+                <div className="bg-primary text-white rounded-full w-12 h-12 flex items-center justify-center">
+                  <span className="text-xl font-bold leading-none">
                     {(reporter?.name || "U").charAt(0).toUpperCase()}
                   </span>
                 </div>
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 {user?.role === "admin" && reporter?.id ? (
-                  <Link to={`/dashboard/admin/users/${reporter.id}`} className="font-semibold link link-primary">{reporter?.name}</Link>
+                  <Link to={`/dashboard/admin/users/${reporter.id}`} className="font-semibold link link-primary break-words block">{reporter?.name}</Link>
                 ) : (
-                  <p className="font-semibold">{reporter?.name}</p>
+                  <p className="font-semibold break-words">{reporter?.name}</p>
                 )}
                 <p className="text-xs text-base-content/60">Citizen</p>
               </div>
